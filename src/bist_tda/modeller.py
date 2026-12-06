@@ -96,6 +96,7 @@ class WalkForwardSonucu:
     olasilik: np.ndarray
     secimler: list[dict] = field(default_factory=list)
     son_model: object = None
+    modeller: list = field(default_factory=list)   # blok başına eğitilmiş model (6. adım)
 
 
 def walk_forward(tanim: ModelTanimi, X: np.ndarray, y: np.ndarray, bloklar: list[Blok],
@@ -127,6 +128,7 @@ def walk_forward(tanim: ModelTanimi, X: np.ndarray, y: np.ndarray, bloklar: list
         sonuc.secimler.append({"blok": blok.no, **tanim.izgara[en_iyi], "ic_auc": ic,
                                "egitim_n": len(ye), "egitim_kriz": int(ye.sum())})
         sonuc.son_model = model
+        sonuc.modeller.append(model)
     return sonuc
 
 

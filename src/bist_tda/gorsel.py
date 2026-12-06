@@ -207,6 +207,68 @@ def vaka_cizimi(vakalar: list[tuple[str, pd.Series, pd.DataFrame, pd.Timestamp |
     return yol
 
 
+IKI_YONLU = LinearSegmentedColormap.from_list(
+    "iki_yonlu", ["#8f3913", "#eb6834", "#f6b496", "#f2f1ec", "#9ec5f4", "#2a78d6", "#0d366b"])
+
+
+def isi_haritasi(tablo: pd.DataFrame, yol: Path, baslik: str, renk_etiketi: str,
+                 merkez: float | None = None, yazili: bool = False) -> Path:
+    """Satır × sütun ısı haritası. ``merkez`` verilirse iki yönlü renk (turuncu < merkez < mavi,
+    simetrik aralık), yoksa tek tonlu mavi rampa. NaN hücreler boş bırakılır."""
+    v = tablo.to_numpy(float)
+    fig, ax = plt.subplots(figsize=(max(6.5, 0.42 * v.shape[1] + 3.2), 0.27 * v.shape[0] + 1.6))
+    if merkez is None:
+        im = ax.imshow(np.ma.masked_invalid(v), aspect="auto", cmap=MAVI, vmin=0, vmax=np.nanmax(v))
+    else:
+        r = np.nanmax(np.abs(v - merkez))
+        im = ax.imshow(np.ma.masked_invalid(v), aspect="auto", cmap=IKI_YONLU, vmin=merkez - r, vmax=merkez + r)
+    if yazili:
+        for (i, j), x in np.ndenumerate(v):
+            if np.isfinite(x):
+                ax.text(j, i, f"{x:.2f}".replace(".", ","), ha="center", va="center", fontsize=6.5,
+                        color=MUREKKEP)
+    ax.set_xticks(range(v.shape[1]), labels=[str(c) for c in tablo.columns], rotation=45, ha="right")
+    ax.set_yticks(range(v.shape[0]), labels=[str(i) for i in tablo.index])
+    ax.tick_params(colors=SOLUK, labelcolor=IKINCIL, length=0, labelsize=8)
+    for kenar in ax.spines.values():
+        kenar.set_visible(False)
+    cb = fig.colorbar(im, ax=ax, fraction=0.03, pad=0.02)
+    cb.set_label(renk_etiketi, color=IKINCIL)
+    cb.outline.set_visible(False)
+    cb.ax.tick_params(colors=SOLUK, labelcolor=IKINCIL)
+    fig.suptitle(baslik, x=0.01, ha="left", fontsize=11, color=MUREKKEP)
+    fig.tight_layout()
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(yol, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    return yol
+
+
+def pay_alanlari(paneller: dict[str, pd.DataFrame], yol: Path, baslik: str) -> Path:
+    """Model başına bir panel: zaman × aile payları (satır toplamı 1) yığılmış alan olarak.
+    Aileler ve renkler tüm panellerde aynı sırada."""
+    aileler = list(dict.fromkeys(c for p in paneller.values() for c in p.columns))
+    renk = dict(zip(aileler, KATEGORIK))
+    fig, eksenler = plt.subplots(1, len(paneller), figsize=(5.6 * len(paneller), 3.8), sharey=True)
+    eksenler = np.atleast_1d(eksenler)
+    for ax, (ad, p) in zip(eksenler, paneller.items()):
+        p = p.reindex(columns=aileler, fill_value=0.0)
+        ax.stackplot(p.index, p.to_numpy().T, colors=[renk[a] for a in aileler], labels=aileler,
+                     edgecolor=YUZEY, linewidth=0.6)
+        ax.set_ylim(0, 1)
+        ax.set_title(ad, loc="left", color=MUREKKEP)
+        _eksen_stili(ax)
+    eksenler[0].set_ylabel("Σ|SHAP| içindeki pay", color=IKINCIL)
+    eksenler[-1].legend(frameon=False, loc="center left", bbox_to_anchor=(1.01, 0.5), labelcolor=IKINCIL,
+                        fontsize=8, reverse=True)
+    fig.suptitle(baslik, x=0.01, ha="left", fontsize=11, color=MUREKKEP)
+    fig.tight_layout()
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(yol, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    return yol
+
+
 def _bilesen_yerlesimi(G, gruplar: list[list[int]], tohum: int) -> dict[int, tuple[float, float]]:
     """Ana bileşen ortada (Kamada–Kawai), küçük bileşenler altta bir şeritte."""
     import networkx as nx

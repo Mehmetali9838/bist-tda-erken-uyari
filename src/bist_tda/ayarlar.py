@@ -176,6 +176,27 @@ ABLASYON_SIRA = ["M1a", "M1b", "D3a"]
 # Tek model ROC-AUC için %95 aralık: dairesel blok bootstrap (BLOK_UZUNLUGU, BOOTSTRAP_TEKRAR),
 # H0: AUC = 0,5; Holm düzeltmesi.
 
+# --- 6. adım: açıklanabilirlik ("neden çalışmadı?") --------------------------------------------------
+# Betimleyici adım: hipotez testi yok, ama neyin raporlanacağı sonuçlardan önce sabitlendi.
+# Blok modelleri 3. adımın walk-forward'ı aynen yeniden çalıştırılarak üretilir; test tahminleri
+# kaydedilenlerle YENIDEN_URETIM_TOLERANS içinde aynı değilse işlem durur.
+ACIKLAMA_MODELLERI = ["M0", "M1", "M2"]   # baz, ana model, ağaç modeli
+YENIDEN_URETIM_TOLERANS = 1e-9
+ACIKLAMA_EN_COK = 20             # ısı haritalarında gösterilen özellik sayısı (blok ortalaması |·| sırasıyla)
+# SHAP (log-odds birimi), her bloğun kendi modeliyle o bloğun test günlerinde:
+# * lojistik: φ_j = β_j · (z_j − z̄_j), z = eğitimde öğrenilen dönüşüm, z̄ = eğitim ortalaması
+#   (bağımsız özellik varsayımlı doğrusal SHAP; kapalı form).
+# * XGBoost: kesin TreeSHAP (xgboost pred_contribs).
+# Özellik aileleri (önek → ad); klasik özellikler tek aile.
+OZELLIK_AILELERI = {"nb_ham": "Nokta bulutu (ham)", "nb_std": "Nokta bulutu (z-skor)", "ag": "Korelasyon ağı",
+                    "tk": "Takens (USD/TRY)", "forman": "Forman–Ricci", "hiz": "Topolojik hız"}
+# Kararlılık: ardışık blokların katsayı vektörleri arası Spearman korelasyonu, seçilme sıklığı
+# (β ≠ 0 blok payı) ve işaret tutarlılığı |Σ sign β| / #{β ≠ 0}.
+# Kayma tanısı: her özelliğin y ile tek değişkenli ROC-AUC'si, ilk eğitim döneminde ve her test yılında.
+# İlk eğitimde |AUC − 0,5| ≥ KAYMA_ESIK olan özellikler için her test yılında "yön korunma oranı":
+# (AUC_yıl − 0,5) işareti ilk eğitimdekiyle aynı olanların payı. Yön rastgele olsaydı ≈ %50.
+KAYMA_ESIK = 0.05
+
 # --- Vaka analizleri -----------------------------------------------------------------------------
 VAKALAR = {
     "2018 kur krizi": ("2018-07-01", "2018-09-30"),
