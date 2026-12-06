@@ -39,10 +39,10 @@ BIST100'de önümüzdeki 20 işlem günü içinde %10'dan fazla düşüşü önc
 
   | Adım | Protokol commit'i | Sonuç commit'i |
   |---|---|---|
-  | 3. Klasik modeller | — (sonuçla aynı commit) | `d0eedda` |
-  | 4. Derin öğrenme | `1dc2c0f` | `4ee814f` |
-  | 5. Kalibrasyon, alarm, vakalar | `84af4f6` | `36deed0` |
-  | 6. Açıklanabilirlik | `8fdeb9d` | `af4ebcb` |
+  | 3. Klasik modeller | — (sonuçla aynı commit) | `cfd62ca` |
+  | 4. Derin öğrenme | `c38c754` | `d236ef4` |
+  | 5. Kalibrasyon, alarm, vakalar | `385c75d` | `172999e` |
+  | 6. Açıklanabilirlik | `f4404f7` | `0900e4f` |
 
 * **Yeniden üretilebilirlik:** Ham veri yanıtları SHA-256 özetleriyle saklanır. 6. adımda 54 blok
   modeli yeniden eğitildi ve 3. adımın tahminleri bit bit aynı çıktı.
@@ -150,7 +150,7 @@ etiketlerin bağımlılığı hesaba katılınca kayboluyor. Ayrıntılar:
 D1 persistence image + CNN, D2 PersLay (öğrenilebilir diyagram temsili, Carrière vd. 2020; PyTorch'ta
 sıfırdan yazıldı çünkü giotto-deep bu yığınla kurulamıyor), D3a LSTM (son 60 günün klasik
 özellikleri), D3 hibrit (PersLay + LSTM). Modeller küçük (905–2.650 parametre), 3. adımla aynı
-walk-forward blokları; protokol sonuçlardan önce commit'lendi (`1dc2c0f`).
+walk-forward blokları; protokol sonuçlardan önce commit'lendi (`c38c754`).
 
 **Sonuç:** Derin modeller basit modelleri geçemedi (ROC-AUC D1 0,46, D2 0,46, D3a 0,55, D3 0,45).
 Hibrit, yalnız-LSTM ablasyonundan anlamlı biçimde kötü (ΔAUC −0,10, blok bootstrap p = 0,004).
@@ -161,7 +161,7 @@ doğrulama dönemine taşınan bir örüntü öğrenilemedi. Ayrıntılar:
 ## Kalibrasyon, alarm kuralı ve vaka analizleri (5. adım)
 
 Hiçbir model yeniden eğitilmedi; 3. ve 4. adımın örneklem dışı test tahminleri kullanıldı. Protokol
-sonuçlardan önce commit'lendi (`84af4f6`).
+sonuçlardan önce commit'lendi (`385c75d`).
 
 * **Kalibrasyon:** Platt ölçeklemesi p = σ(a + b·logit s), b ≥ 0; (a, b) yalnızca önceki blokların,
   etiketi kesinleşmiş test günlerinden. Referans: "her gün eğitim taban oranını söyle" (iklim tahmini),
@@ -187,7 +187,7 @@ Ayrıntılar: [`reports/05_final.md`](reports/05_final.md).
 
 M0, M1 ve M2'nin 18 blok modeli 3. adımın walk-forward'ı yeniden çalıştırılarak üretildi; test tahminleri
 kaydedilenlerle bit bit aynı (fark 0). SHAP için ek paket kullanılmadı: lojistik modellerde kapalı form
-φ_j = β_j (z_j − z̄_j), XGBoost'ta kendi kesin TreeSHAP'ı. Protokol commit'i `8fdeb9d`.
+φ_j = β_j (z_j − z̄_j), XGBoost'ta kendi kesin TreeSHAP'ı. Protokol commit'i `f4404f7`.
 
 * **Topoloji kararı veriyor ama genellemiyor.** SHAP kütlesinin M1'de ~%78'i, M2'de ~%73'ü topolojik
   ailelerden geliyor. En güçlü özellik `nb_ham_h1_entropi` (beş sektörün getiri bulutunda H1 kalıcı
