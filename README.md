@@ -14,7 +14,7 @@ sızıntısı engellenir.
 | 1 | Veri, temizlik, log getiri, hedef değişken | ✅ |
 | 2 | Persistent homology, korelasyon ağı, Takens, topolojik hız, Forman–Ricci, Mapper | ✅ |
 | 3 | Baz model, Elastic Net, XGBoost, DeLong testi | ✅ |
-| 4 | Persistence image + CNN, PersLay, hibrit model | ⏳ |
+| 4 | Persistence image + CNN, PersLay, hibrit model | ✅ |
 | 5 | Walk-forward + embargo, kalibrasyon, vaka analizleri | ⏳ |
 | 6 | Katsayılar, SHAP, görseller | ⏳ |
 
@@ -29,6 +29,7 @@ uv run python scripts/01_veri_hazirla.py --cevrimdisi # yalnızca data/raw'dan k
 uv run python scripts/01_veri_hazirla.py --yenile     # tüm kaynakları yeniden indirir
 uv run python scripts/02_topolojik_ozellikler.py      # topolojik özellikler (~40 sn)
 uv run python scripts/03_klasik_modeller.py           # walk-forward: LR, Elastic Net, XGBoost
+uv run python scripts/04_derin_ogrenme.py             # walk-forward: PI-CNN, PersLay, LSTM, hibrit (~5 dk)
 uv run pytest                                         # çevrim dışı testler
 ```
 
@@ -98,6 +99,19 @@ model farkı istatistiksel olarak anlamlı değil. DeLong'un "anlamlı" bulduğu
 etiketlerin bağımlılığı hesaba katılınca kayboluyor. Ayrıntılar:
 [`reports/03_klasik_modeller.md`](reports/03_klasik_modeller.md).
 
+## Derin öğrenme (4. adım)
+
+D1 persistence image + CNN, D2 PersLay (öğrenilebilir diyagram temsili, Carrière vd. 2020; PyTorch'ta
+sıfırdan yazıldı çünkü giotto-deep bu yığınla kurulamıyor), D3a LSTM (son 60 günün klasik
+özellikleri), D3 hibrit (PersLay + LSTM). Modeller küçük (905–2.650 parametre), 3. adımla aynı
+walk-forward blokları; protokol sonuçlardan önce commit'lendi (`1dc2c0f`).
+
+**Sonuç:** Derin modeller basit modelleri geçemedi (ROC-AUC D1 0,46, D2 0,46, D3a 0,55, D3 0,45).
+Hibrit, yalnız-LSTM ablasyonundan anlamlı biçimde kötü (ΔAUC −0,10, blok bootstrap p = 0,004).
+Topolojik kollu modellerde erken durdurma çoğu blokta 1.–2. epoğu seçti: eğitim döneminden
+doğrulama dönemine taşınan bir örüntü öğrenilemedi. Ayrıntılar:
+[`reports/04_derin_ogrenme.md`](reports/04_derin_ogrenme.md).
+
 ## Klasör yapısı
 
 ```
@@ -119,6 +133,8 @@ src/bist_tda/
   modeller.py         model tanımları ve walk-forward çalıştırıcı
   istatistik.py       AUC, DeLong testi, dairesel blok bootstrap
   klasik_deney.py, model_raporu.py   3. adımın deneyi ve raporu
-scripts/01_veri_hazirla.py, 02_topolojik_ozellikler.py, 03_klasik_modeller.py
+  derin.py            persistence image, PersLay, CNN/LSTM/hibrit modeller, eğitim döngüsü
+  derin_deney.py, derin_raporu.py    4. adımın deneyi ve raporu
+scripts/01_veri_hazirla.py, 02_topolojik_ozellikler.py, 03_klasik_modeller.py, 04_derin_ogrenme.py
 tests/                sentetik veriyle tanım ve sızıntı testleri
 ```
