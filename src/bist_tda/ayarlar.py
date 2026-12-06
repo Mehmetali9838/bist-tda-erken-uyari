@@ -120,6 +120,27 @@ TOHUM = 20261206
 # Önceden belirlenen karşılaştırmalar (A, B): "A, B'den daha iyi mi?"
 KARSILASTIRMALAR = [("M1", "M0"), ("M1", "M1a"), ("M2", "M1"), ("M1a", "M0")]
 
+# --- 4. adım: derin öğrenme protokolü ---------------------------------------------------------------
+# 3. adımla AYNI walk-forward blokları ve boşluk. Mimariler küçük ve sabit; ayar ızgarası yok.
+# Sonuçlar görülmeden önce sabitlendi ve commit'lendi.
+DL_DIYAGRAM_AILESI = "nb_std"   # z-skorlu nokta bulutu: ölçekten bağımsız, koordinat aralığı zamanla
+                                # kararlı; oynaklık bilgisi hibrit modelde dizi kolundan gelir
+DL_DIZI_UZUNLUGU = 60           # dizi kolu: t dahil son 60 günün klasik özellikleri
+PI_COZUNURLUK = 20              # persistence image 20×20 (doğum × ömür)
+PI_SIGMA_HUCRE = 1.0            # Gauss çekirdeği genişliği, hücre cinsinden
+PERSLAY_MERKEZ = 16             # her homoloji boyutu için öğrenilebilir Gauss merkezi sayısı
+PERSLAY_IZGARA = 10             # öğrenilebilir ağırlık fonksiyonu: 10×10 parçalı sabit ızgara
+LSTM_GIZLI = 16
+DROPOUT = 0.3
+OGRENME_ORANI = 1e-3
+AGIRLIK_CURUMESI = 1e-3         # AdamW weight decay
+YIGIN = 64
+EN_FAZLA_EPOK = 60
+SABIR = 8                       # erken durdurma: doğrulama kaybı 8 epok iyileşmezse dur
+ERKEN_DURDURMA_PAYI = 0.2       # eğitim bloğunun son %20'si (boşluklu) erken durdurma doğrulaması
+DL_TOHUMLAR = (0, 1, 2)         # tohum ortalaması: küçük veride ağırlık başlatma varyansını azaltır
+DL_KARSILASTIRMALAR = [("D3", "D3a"), ("D3", "M1"), ("D2", "M1b"), ("D2", "D1")]
+
 # --- Vaka analizleri -----------------------------------------------------------------------------
 VAKALAR = {
     "2018 kur krizi": ("2018-07-01", "2018-09-30"),
