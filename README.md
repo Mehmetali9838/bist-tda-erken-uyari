@@ -133,7 +133,8 @@ sonuçlardan önce commit'lendi (`84af4f6`).
   hibrit modelde Platt eğimi her blokta 0 çıktı: geçmiş skorları etiketle ilişkisizdi.
 * Alarm kuralında en iyi olay kapsaması D3a (%41, rastlantı %28) ve M0 (%33, rastlantı %20), ikisi de
   Holm p = 0,115. Dört vakanın her birini en az bir model 17–20 gün önceden yakalıyor, ama hiçbir model
-  dördünü birden yakalamıyor; 9 model × 4 vakada bu, rastlantıyla beklenen düzeyde.
+  dördünü birden yakalamıyor. Tek tek vaka isabetleri kanıt sayılmaz (%20 alarm oranında bir
+  "yakalama" kolay); sistematik ölçüt yukarıdaki kapsama testidir.
 
 Ayrıntılar: [`reports/05_final.md`](reports/05_final.md).
 
