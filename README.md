@@ -15,7 +15,7 @@ sızıntısı engellenir.
 | 2 | Persistent homology, korelasyon ağı, Takens, topolojik hız, Forman–Ricci, Mapper | ✅ |
 | 3 | Baz model, Elastic Net, XGBoost, DeLong testi | ✅ |
 | 4 | Persistence image + CNN, PersLay, hibrit model | ✅ |
-| 5 | Walk-forward + embargo, kalibrasyon, vaka analizleri | ⏳ |
+| 5 | Walk-forward + embargo, kalibrasyon, vaka analizleri | ✅ |
 | 6 | Katsayılar, SHAP, görseller | ⏳ |
 
 ## Kurulum ve çalıştırma
@@ -30,6 +30,7 @@ uv run python scripts/01_veri_hazirla.py --yenile     # tüm kaynakları yeniden
 uv run python scripts/02_topolojik_ozellikler.py      # topolojik özellikler (~40 sn)
 uv run python scripts/03_klasik_modeller.py           # walk-forward: LR, Elastic Net, XGBoost
 uv run python scripts/04_derin_ogrenme.py             # walk-forward: PI-CNN, PersLay, LSTM, hibrit (~5 dk)
+uv run python scripts/05_final.py                     # kalibrasyon, alarm kuralı, vakalar, final tablo (~1 dk)
 uv run pytest                                         # çevrim dışı testler
 ```
 
@@ -112,6 +113,30 @@ Topolojik kollu modellerde erken durdurma çoğu blokta 1.–2. epoğu seçti: e
 doğrulama dönemine taşınan bir örüntü öğrenilemedi. Ayrıntılar:
 [`reports/04_derin_ogrenme.md`](reports/04_derin_ogrenme.md).
 
+## Kalibrasyon, alarm kuralı ve vaka analizleri (5. adım)
+
+Hiçbir model yeniden eğitilmedi; 3. ve 4. adımın örneklem dışı test tahminleri kullanıldı. Protokol
+sonuçlardan önce commit'lendi (`84af4f6`).
+
+* **Kalibrasyon:** Platt ölçeklemesi p = σ(a + b·logit s), b ≥ 0; (a, b) yalnızca önceki blokların,
+  etiketi kesinleşmiş test günlerinden. Referans: "her gün eğitim taban oranını söyle" (iklim tahmini),
+  Brier beceri skoru BSS = 1 − Brier / Brier_iklim.
+* **Alarm kuralı:** skor, modelin kendi son 250 günlük skorlarının %80'lik değerini aşarsa alarm.
+* **Olay düzeyi:** her krizde %10'luk düşüşün gerçekleştiği gün E; uyarı penceresi E'den önceki 20 gün.
+  Öncülük ve kapsama (pencerenin alarmlı payı); rastlantı karşılaştırması alarm serisinin dairesel
+  kaydırmalarıyla, Holm düzeltmesi.
+
+**Sonuç (olumsuz):** Hiçbir model rastlantıdan ayrılamadı.
+* Tek model ROC-AUC'lerinin %95 blok bootstrap aralıklarının hepsi 0,5'i içeriyor (Holm p = 1).
+* Kalibrasyon ham olasılıkların büyük hatasını gideriyor (Brier 0,18–0,37 → 0,105–0,109), ama
+  kalibre olasılıkların hiçbiri iklim tahmininden iyi değil (BSS −0,046 ile −0,002 arası). PersLay ve
+  hibrit modelde Platt eğimi her blokta 0 çıktı: geçmiş skorları etiketle ilişkisizdi.
+* Alarm kuralında en iyi olay kapsaması D3a (%41, rastlantı %28) ve M0 (%33, rastlantı %20), ikisi de
+  Holm p = 0,115. Dört vakanın her birini en az bir model 17–20 gün önceden yakalıyor, ama hiçbir model
+  dördünü birden yakalamıyor; 9 model × 4 vakada bu, rastlantıyla beklenen düzeyde.
+
+Ayrıntılar: [`reports/05_final.md`](reports/05_final.md).
+
 ## Klasör yapısı
 
 ```
@@ -131,10 +156,13 @@ src/bist_tda/
   klasik.py           klasik özellikler (oynaklık, momentum, düşüş, VIX, kur, ortalama korelasyon)
   dogrulama.py        walk-forward blokları, arındırma + embargo, iç katlar
   modeller.py         model tanımları ve walk-forward çalıştırıcı
-  istatistik.py       AUC, DeLong testi, dairesel blok bootstrap
+  istatistik.py       AUC, DeLong testi, dairesel blok bootstrap, Holm düzeltmesi
   klasik_deney.py, model_raporu.py   3. adımın deneyi ve raporu
   derin.py            persistence image, PersLay, CNN/LSTM/hibrit modeller, eğitim döngüsü
   derin_deney.py, derin_raporu.py    4. adımın deneyi ve raporu
-scripts/01_veri_hazirla.py, 02_topolojik_ozellikler.py, 03_klasik_modeller.py, 04_derin_ogrenme.py
+  kalibrasyon.py      Platt ölçeklemesi, önsel düzeltme, Brier/BSS, güvenilirlik, ECE
+  alarm.py            alarm kuralı, olay tanımı, öncülük, kapsama, kaydırma testi
+  final_deney.py, final_raporu.py   5. adımın hesapları ve raporu
+scripts/01_veri_hazirla.py, 02_topolojik_ozellikler.py, 03_klasik_modeller.py, 04_derin_ogrenme.py, 05_final.py
 tests/                sentetik veriyle tanım ve sızıntı testleri
 ```
