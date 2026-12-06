@@ -12,6 +12,7 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
+import matplotlib.dates as mdates  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
@@ -128,6 +129,77 @@ def olasilik_panelleri(seriler: dict[str, pd.Series], kriz_bantlari: list[tuple[
         ust.text(orta, 1.2, ad, transform=ust.get_xaxis_transform(), ha="center", va="bottom",
                  fontsize=8, color=IKINCIL)
     fig.suptitle(baslik, x=0.01, y=1.0, ha="left", fontsize=11, color=MUREKKEP)
+    fig.tight_layout()
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(yol, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    return yol
+
+
+def guvenilirlik_cizimi(egriler: dict[str, pd.DataFrame], taban_oran: float, yol: Path, baslik: str) -> Path:
+    """Güvenilirlik diyagramı. ``egriler``: etiket → [p_ort, y_ort, n] (eşit sayılı kutular).
+    Köşegen mükemmel kalibrasyondur; köşegenin altı aşırı güven (tahmin > gerçekleşen)."""
+    fig, ax = plt.subplots(figsize=(6.2, 5.4))
+    ust = max(0.05, max(max(g["p_ort"].max(), g["y_ort"].max()) for g in egriler.values()) * 1.08)
+    ax.plot([0, ust], [0, ust], color=SOLUK, linewidth=0.8, linestyle="--", zorder=1)
+    ax.axhline(taban_oran, color=EKSEN, linewidth=0.8, zorder=1)
+    ax.text(ust, taban_oran, f"taban oran {taban_oran:.2f}  ".replace(".", ","), va="bottom", ha="right",
+            color=IKINCIL, fontsize=8)
+    for renk, (etiket, g) in zip(KATEGORIK, egriler.items()):
+        ax.plot(g["p_ort"], g["y_ort"], color=renk, linewidth=1.4, marker="o", markersize=3.5,
+                label=etiket, zorder=2)
+    ax.set(xlim=(0, ust), ylim=(0, ust), xlabel="Ortalama tahmin (kutu)", ylabel="Gerçekleşen oran (kutu)")
+    ax.xaxis.label.set_color(IKINCIL)
+    ax.yaxis.label.set_color(IKINCIL)
+    _eksen_stili(ax)
+    ax.legend(frameon=False, loc="upper left", labelcolor=IKINCIL, fontsize=8)
+    fig.suptitle(baslik, x=0.01, ha="left", fontsize=11, color=MUREKKEP)
+    fig.tight_layout()
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(yol, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    return yol
+
+
+def vaka_cizimi(vakalar: list[tuple[str, pd.Series, pd.DataFrame, pd.Timestamp | None, pd.Timestamp | None]],
+                yol: Path, baslik: str) -> Path:
+    """Vaka başına bir sütun: üstte XU100 (vaka başı = 100), altta modellerin alarm şeritleri.
+
+    ``vakalar``: (ad, fiyat, alarmlar, E, w_bas). ``alarmlar``: tarih × model, değer 1 (alarm),
+    0 (alarm yok) ya da NaN (eşik tanımsız). Gri bant uyarı penceresi W, dikey çizgi E (düşüşün
+    gerçekleştiği gün)."""
+    fig, eksenler = plt.subplots(2, len(vakalar), figsize=(3.4 * len(vakalar), 4.6), sharex="col",
+                                 gridspec_kw={"height_ratios": [1.1, 1]})
+    eksenler = np.atleast_2d(eksenler).reshape(2, len(vakalar))
+    for j, (ad, fiyat, al, E, w_bas) in enumerate(vakalar):
+        ust, alt = eksenler[0, j], eksenler[1, j]
+        for ax in (ust, alt):
+            if E is not None and w_bas is not None:
+                ax.axvspan(w_bas, E, color=BANT, linewidth=0, zorder=0)
+            if E is not None:
+                ax.axvline(E, color=SOLUK, linewidth=0.8, zorder=1)
+        ust.plot(fiyat.index, 100 * fiyat / fiyat.iloc[0], color=SERI_1, linewidth=1.2, zorder=2)
+        ust.set_title(ad, loc="left", color=MUREKKEP, pad=4)
+        _eksen_stili(ust)
+        modeller = list(al.columns)
+        x = mdates.date2num(al.index.to_pydatetime())
+        genislik = np.diff(np.append(x, x[-1] + 1))      # bir sonraki işlem gününe kadar
+        for i, m in enumerate(modeller):
+            yk = len(modeller) - 1 - i
+            v = al[m].to_numpy(float)
+            for maske, renk in ((np.isnan(v), BANT), (v == 1, SERI_1)):
+                alt.broken_barh(list(zip(x[maske], genislik[maske])), (yk - 0.35, 0.7), color=renk,
+                                linewidth=0, zorder=2)
+        alt.set_yticks(range(len(modeller)), labels=modeller[::-1])
+        alt.set_ylim(-0.6, len(modeller) - 0.4)
+        _eksen_stili(alt)
+        alt.grid(False)
+        alt.tick_params(axis="x", labelrotation=45)
+        if j:
+            alt.tick_params(axis="y", labelleft=False)
+    eksenler[0, 0].set_ylabel("XU100 (başlangıç = 100)", color=IKINCIL)
+    eksenler[1, 0].set_ylabel("Alarm", color=IKINCIL)
+    fig.suptitle(baslik, x=0.01, ha="left", fontsize=11, color=MUREKKEP)
     fig.tight_layout()
     yol.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(yol, dpi=150, bbox_inches="tight")

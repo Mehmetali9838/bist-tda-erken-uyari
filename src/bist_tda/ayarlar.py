@@ -141,6 +141,41 @@ ERKEN_DURDURMA_PAYI = 0.2       # eğitim bloğunun son %20'si (boşluklu) erken
 DL_TOHUMLAR = (0, 1, 2)         # tohum ortalaması: küçük veride ağırlık başlatma varyansını azaltır
 DL_KARSILASTIRMALAR = [("D3", "D3a"), ("D3", "M1"), ("D2", "M1b"), ("D2", "D1")]
 
+# --- 5. adım: kalibrasyon, alarm kuralı, olay ve vaka analizleri ------------------------------------
+# Hiçbir model yeniden eğitilmez; 3. ve 4. adımın kaydedilmiş test tahminleri kullanılır. Bu bloktaki
+# her şey sonuçlar görülmeden önce sabitlendi ve commit'lendi.
+#
+# Kalibrasyon (ana yöntem): Platt ölçeklemesi p = σ(a + b·logit s), b ≥ 0. k. blok için (a, b),
+# önceki blokların egitim_son(k)'ya kadarki TEST günlerinde (örneklem dışı skor + gerçekleşmiş etiket)
+# en çok olabilirlikle bulunur. Bu küme küçükse yedek: önsel düzeltme logit p = logit s + log(π/(1−π)),
+# π = bloğun eğitim taban oranı (sınıf ağırlıklı eğitimin etkin önseli 1/2'dir).
+KALIBRASYON_EN_AZ_GUN = 250
+KALIBRASYON_EN_AZ_POZITIF = 20
+GUVENILIRLIK_KUTU = 10          # güvenilirlik diyagramı ve ECE: eşit sayılı 10 kutu
+# Brier beceri skoru referansı ("iklim" tahmini): her test günü için bloğun eğitim taban oranı.
+#
+# Alarm kuralı: a_t = 1{ s_t > q_0.80(s_{t−250}, …, s_{t−1}) }. s = modelin HAM test skoru; eşik
+# modelin kendi geçmiş örneklem dışı skorlarından (yalnız t'den önce). En az 60 geçmiş gün yoksa alarm
+# tanımsız. Oransal kuraldır: alarm sıklığı ≈ %20, mutlak olasılık düzeyinden bağımsız.
+ALARM_YUZDELIK = 0.80
+ALARM_PENCERE = 250
+ALARM_EN_AZ = 60
+#
+# Olay: test dönemindeki her kriz epizodunun (hedef.epizotlar, boşluk = UFUK) ilk günü t0;
+# gerçekleşme günü E = t0'dan sonra XU100'ün P_t0'a göre ilk kez %10'dan fazla düştüğü gün.
+# Uyarı penceresi W = E'den önceki UFUK (20) işlem günü. Öncülük = E − W'deki ilk alarm günü (1–20).
+# Olay düzeyi ana ölçüt: W günlerinde alarmın açık olduğu payın olaylar üzerinden ortalaması (kapsama).
+# Rastlantı karşılaştırması: alarm serisinin dairesel kaydırmaları (kalıcılığı korur); en az 60 günlük
+# tüm kaymalar üzerinden kesin p-değeri. 9 model için Holm düzeltmesi.
+KAYDIRMA_EN_AZ = 60
+# Vaka olayı: gerçekleşme günü E vaka penceresine düşen ilk olay.
+#
+# Final tablo sırası (proje tanımındaki merdiven) ve ablasyonlar.
+FINAL_SIRA = ["M0", "M1", "M2", "D1", "D2", "D3"]
+ABLASYON_SIRA = ["M1a", "M1b", "D3a"]
+# Tek model ROC-AUC için %95 aralık: dairesel blok bootstrap (BLOK_UZUNLUGU, BOOTSTRAP_TEKRAR),
+# H0: AUC = 0,5; Holm düzeltmesi.
+
 # --- Vaka analizleri -----------------------------------------------------------------------------
 VAKALAR = {
     "2018 kur krizi": ("2018-07-01", "2018-09-30"),

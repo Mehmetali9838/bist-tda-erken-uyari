@@ -78,6 +78,31 @@ def blok_bootstrap_fark(y: np.ndarray, s1: np.ndarray, s2: np.ndarray, blok: int
             "p": float(min(1.0, 2 * min((f <= 0).mean(), (f >= 0).mean()))), "gecerli": len(f)}
 
 
+def blok_bootstrap_auc(y: np.ndarray, s: np.ndarray, blok: int, tekrar: int, tohum: int) -> dict[str, float]:
+    """Tek AUC için dairesel blok bootstrap: %95 yüzdelik aralığı ve H0: AUC = 0,5 için iki yönlü p."""
+    y, s = np.asarray(y, bool), np.asarray(s, float)
+    rng = np.random.default_rng(tohum)
+    degerler = []
+    for _ in range(tekrar):
+        i = dairesel_blok_indeksleri(len(y), blok, rng)
+        a = auc(y[i], s[i])
+        if np.isfinite(a):
+            degerler.append(a)
+    f = np.asarray(degerler)
+    return {"alt": float(np.percentile(f, 2.5)), "ust": float(np.percentile(f, 97.5)),
+            "p": float(min(1.0, 2 * min((f <= 0.5).mean(), (f >= 0.5).mean()))), "gecerli": len(f)}
+
+
+def holm(p: dict[str, float]) -> dict[str, float]:
+    """Holm–Bonferroni: küçükten büyüğe sıralı p_(i) → max_{j≤i} min(1, (m − j + 1)·p_(j))."""
+    sirali = sorted(p, key=p.get)
+    m, en_buyuk, sonuc = len(sirali), 0.0, {}
+    for i, ad in enumerate(sirali):
+        en_buyuk = max(en_buyuk, min(1.0, (m - i) * p[ad]))
+        sonuc[ad] = en_buyuk
+    return sonuc
+
+
 def metrikler(y: np.ndarray, p: np.ndarray) -> dict[str, float]:
     y = np.asarray(y, int)
     return {"n": len(y), "pozitif": int(y.sum()), "roc_auc": auc(y, p),
