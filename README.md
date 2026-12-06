@@ -16,7 +16,7 @@ sızıntısı engellenir.
 | 3 | Baz model, Elastic Net, XGBoost, DeLong testi | ✅ |
 | 4 | Persistence image + CNN, PersLay, hibrit model | ✅ |
 | 5 | Walk-forward + embargo, kalibrasyon, vaka analizleri | ✅ |
-| 6 | Katsayılar, SHAP, görseller | ⏳ |
+| 6 | Katsayılar, SHAP, görseller | ✅ |
 
 ## Kurulum ve çalıştırma
 
@@ -31,6 +31,7 @@ uv run python scripts/02_topolojik_ozellikler.py      # topolojik özellikler (~
 uv run python scripts/03_klasik_modeller.py           # walk-forward: LR, Elastic Net, XGBoost
 uv run python scripts/04_derin_ogrenme.py             # walk-forward: PI-CNN, PersLay, LSTM, hibrit (~5 dk)
 uv run python scripts/05_final.py                     # kalibrasyon, alarm kuralı, vakalar, final tablo (~1 dk)
+uv run python scripts/06_aciklanabilirlik.py          # katsayılar, SHAP, kayma tanısı
 uv run pytest                                         # çevrim dışı testler
 ```
 
@@ -138,6 +139,28 @@ sonuçlardan önce commit'lendi (`84af4f6`).
 
 Ayrıntılar: [`reports/05_final.md`](reports/05_final.md).
 
+## Açıklanabilirlik: modeller neden çalışmadı? (6. adım)
+
+M0, M1 ve M2'nin 18 blok modeli 3. adımın walk-forward'ı yeniden çalıştırılarak üretildi; test tahminleri
+kaydedilenlerle bit bit aynı (fark 0). SHAP için ek paket kullanılmadı: lojistik modellerde kapalı form
+φ_j = β_j (z_j − z̄_j), XGBoost'ta kendi kesin TreeSHAP'ı. Protokol commit'i `8fdeb9d`.
+
+* **Topoloji kararı veriyor ama genellemiyor.** SHAP kütlesinin M1'de ~%78'i, M2'de ~%73'ü topolojik
+  ailelerden geliyor. En güçlü özellik `nb_ham_h1_entropi` (beş sektörün getiri bulutunda H1 kalıcı
+  entropisi): 18 bloğun hepsinde seçildi ve hep pozitif katsayı aldı, ama tek değişkenli AUC'si ilk
+  eğitimde 0,80 iken test döneminde 0,58.
+* **İlişkilerin yönü kayıyor.** İlk eğitimde |AUC − 0,5| ≥ 0,05 olan 37 özelliğin 2018'de yalnız %27'si
+  yönünü korudu (M1'in 2018 AUC'si 0,20); sonraki yıllarda oran %41–68, yani yazı-tura düzeyinde.
+* **Ana model kararsız.** Ardışık blokların katsayı vektörleri arası Spearman korelasyonu M1'de medyan
+  0,73 (en düşük 0,02), 11 özellikli M0'da 0,96. 2024 sonrası M1, birbiriyle ρ = 0,92 ilişkili
+  `tk_h0_L2`'ye büyük negatif, `tk_h0_toplam`'a büyük pozitif ağırlık veriyor: iki benzer serinin
+  farkına yaslanan, gürültüye uyan bir yapı. Takens H0 özellikleri USD/TRY oynaklığıyla da ρ ≈ 0,8–0,9 ilişkili.
+* **İç doğrulama yanıltıcı.** Ayar seçimindeki iç AUC ile aynı bloğun test AUC'si arasındaki Spearman
+  korelasyonu M1'de −0,84 (18 blok; protokol sonrası tanı, bloklar bağımsız değil): eğitimin son
+  döneminde iyi çalışan ayar, sonraki dönemde kötü çalışıyor. Rejim değişiminin tipik izi.
+
+Ayrıntılar: [`reports/06_aciklanabilirlik.md`](reports/06_aciklanabilirlik.md).
+
 ## Klasör yapısı
 
 ```
@@ -164,6 +187,9 @@ src/bist_tda/
   kalibrasyon.py      Platt ölçeklemesi, önsel düzeltme, Brier/BSS, güvenilirlik, ECE
   alarm.py            alarm kuralı, olay tanımı, öncülük, kapsama, kaydırma testi
   final_deney.py, final_raporu.py   5. adımın hesapları ve raporu
-scripts/01_veri_hazirla.py, 02_topolojik_ozellikler.py, 03_klasik_modeller.py, 04_derin_ogrenme.py, 05_final.py
+  aciklama.py         blok modellerinin yeniden üretimi, doğrusal SHAP, TreeSHAP, kararlılık, kayma
+  aciklama_raporu.py  6. adımın raporu
+scripts/01_veri_hazirla.py, 02_topolojik_ozellikler.py, 03_klasik_modeller.py, 04_derin_ogrenme.py, 05_final.py,
+        06_aciklanabilirlik.py
 tests/                sentetik veriyle tanım ve sızıntı testleri
 ```
