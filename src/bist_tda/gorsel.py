@@ -269,6 +269,63 @@ def pay_alanlari(paneller: dict[str, pd.DataFrame], yol: Path, baslik: str) -> P
     return yol
 
 
+def ozet_cizimi(fiyat: pd.Series, kriz_bantlari: list[tuple[pd.Timestamp, pd.Timestamp]], test_bas: pd.Timestamp,
+                auc_tablo: pd.DataFrame, yon: pd.Series, yon_n: int, yol: Path) -> Path:
+    """README özet görseli. Üstte XU100 (log) ve y=1 dönemleri; altta solda modellerin ROC-AUC %95
+    aralıkları, sağda ilk eğitimde öğrenilen yönlerin test yıllarında korunma oranı.
+
+    ``auc_tablo``: satır = etiket (çizim sırası), sütunlar [roc_auc, auc_alt, auc_ust]."""
+    fig = plt.figure(figsize=(11, 7.4))
+    izgara = fig.add_gridspec(2, 2, height_ratios=[1, 1.15], width_ratios=[1.25, 1], hspace=0.45, wspace=0.35)
+    ust = fig.add_subplot(izgara[0, :])
+    for bas, son in kriz_bantlari:
+        ust.axvspan(bas, son, color="#f6b496", linewidth=0, zorder=0)
+    ust.axvspan(fiyat.index[0], test_bas, color=BANT, linewidth=0, zorder=0)
+    ust.plot(fiyat.index, fiyat.to_numpy(), color=SERI_1, linewidth=1.1, zorder=2)
+    ust.set_yscale("log")
+    ust.set_xlim(fiyat.index[0], fiyat.index[-1])
+    ust.text(fiyat.index[0] + (test_bas - fiyat.index[0]) / 2, 0.95, "ilk eğitim", transform=ust.get_xaxis_transform(),
+             ha="center", va="top", color=IKINCIL, fontsize=8)
+    ust.text(test_bas + pd.Timedelta(days=30), 0.95, "walk-forward test (18 blok, 2.214 gün) →",
+             transform=ust.get_xaxis_transform(), ha="left", va="top", color=IKINCIL, fontsize=8, zorder=4,
+             bbox={"facecolor": YUZEY, "edgecolor": "none", "pad": 1.5})
+    ust.set_title("XU100 (log ölçek); turuncu: sonraki 20 işlem gününde %10'dan fazla düşüş yaşanan günler (y = 1)",
+                  loc="left", color=MUREKKEP)
+    _eksen_stili(ust)
+
+    sol = fig.add_subplot(izgara[1, 0])
+    k = np.arange(len(auc_tablo))[::-1]
+    sol.axvline(0.5, color=SOLUK, linewidth=0.9, linestyle="--", zorder=1)
+    sol.hlines(k, auc_tablo["auc_alt"], auc_tablo["auc_ust"], color=SERI_1, linewidth=2.0, zorder=2)
+    sol.plot(auc_tablo["roc_auc"], k, "o", color=SERI_1, markersize=5, markeredgecolor=YUZEY, zorder=3)
+    sol.set_yticks(k, labels=auc_tablo.index)
+    sol.set_xlim(0.25, 0.8)
+    sol.set_xlabel("ROC-AUC ve %95 blok bootstrap aralığı (0,5 = rastlantı)", color=IKINCIL)
+    sol.set_title("Hiçbir model rastlantıdan ayrılmıyor", loc="left", color=MUREKKEP)
+    _eksen_stili(sol)
+    sol.grid(axis="y", visible=False)
+    sol.grid(axis="x", color=IZGARA, linewidth=0.6)
+
+    sag = fig.add_subplot(izgara[1, 1])
+    sag.bar(yon.index, 100 * yon.to_numpy(), color=SERI_1, width=0.65, zorder=2)
+    sag.axhline(50, color=SOLUK, linewidth=0.9, linestyle="--", zorder=1)
+    sag.text(len(yon) - 0.5, 51, "yazı-tura", ha="right", va="bottom", color=IKINCIL, fontsize=8)
+    for i, v in enumerate(yon.to_numpy()):
+        sag.text(i, 100 * v + 1.5, f"%{100 * v:.0f}", ha="center", va="bottom", color=IKINCIL, fontsize=7.5)
+    sag.set_ylim(0, 100)
+    sag.set_ylabel("Yönünü koruyan özellik payı (%)", color=IKINCIL)
+    sag.tick_params(axis="x", labelrotation=45)
+    sag.set_title(f"Eğitimde öğrenilen yön testte korunmuyor\n({yon_n} özellik, tek değişkenli AUC)",
+                  loc="left", color=MUREKKEP)
+    _eksen_stili(sag)
+    fig.suptitle("BIST100 topolojik erken uyarı: sızıntısız walk-forward testte sinyal yok",
+                 x=0.01, ha="left", fontsize=12, color=MUREKKEP)
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(yol, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    return yol
+
+
 def _bilesen_yerlesimi(G, gruplar: list[list[int]], tohum: int) -> dict[int, tuple[float, float]]:
     """Ana bileşen ortada (Kamada–Kawai), küçük bileşenler altta bir şeritte."""
     import networkx as nx

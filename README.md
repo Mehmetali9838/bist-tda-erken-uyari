@@ -1,22 +1,65 @@
 # Borsa İstanbul için Topolojik Erken Uyarı Sistemi
 
-Topolojik veri analizi (persistent homology), lojistik regresyon ve derin öğrenmeyle BIST100'de
-**önümüzdeki 20 işlem günü içinde %10'dan fazla düşüş** olasılığını tahmin eden bir model.
-Walk-forward doğrulama, embargo ve katı bir "t günü ne biliniyordu?" kuralıyla geleceğe ait bilgi
-sızıntısı engellenir.
+**Soru:** Sektör getirilerinin "şekli" (persistent homology, korelasyon ağı topolojisi, Takens gömmesi),
+BIST100'de önümüzdeki 20 işlem günü içinde %10'dan fazla düşüşü önceden haber verir mi?
+
+**Cevap:** Sızıntısız bir walk-forward testte, hayır. Klasik ve topolojik özelliklerle 9 model
+(lojistik regresyon, Elastic Net, XGBoost, persistence image + CNN, PersLay, LSTM, hibrit)
+2018–2026 arasındaki 2.214 test gününde rastlantıdan ayrılamadı. Proje bunu ve nedenini gösteriyor.
+
+![Özet](reports/figures/ozet.png)
 
 > Yatırım tavsiyesi değildir.
 
-## Durum
+## Ne buldum
 
-| Adım | İçerik | Durum |
+* **Sinyal yok.** 9 modelin ROC-AUC'si 0,45–0,61; %95 blok bootstrap aralıklarının hepsi 0,5'i
+  içeriyor. Kalibre olasılıklar "her gün taban oranı söyle" tahmininden iyi değil (Brier beceri
+  skoru ≤ 0). Alarm kuralı kriz öncesi pencereleri rastlantıdan anlamlı fazla kapsamıyor.
+* **Topoloji karar veriyor ama genellemiyor.** Model kararlarının (SHAP) ~%75'i topolojik
+  özelliklerden geliyor. En güçlüsü (getiri bulutunun H1 kalıcı entropisi) eğitimde AUC 0,80, testte 0,58.
+* **Neden: ilişkiler kayıyor.** Eğitimde öğrenilen özellik–kriz yönlerinin 2018'de yalnız %27'si
+  korundu; sonraki yıllarda oran yazı-tura düzeyinde. Elastic Net'in katsayıları bloklar arasında
+  kararsız; ayar seçimindeki iç doğrulama başarısı testteki başarıyla ters ilişkili (ρ = −0,84).
+* **Daha karmaşık model daha iyi değil.** Derin modeller basit lojistik regresyonu geçemedi; hibrit
+  model kendi yalnız-LSTM ablasyonundan anlamlı biçimde kötü.
+* **Naif istatistik yanıltırdı.** Klasik modellerde DeLong testi üç AUC farkını p < 0,01 ile
+  "anlamlı" buluyor. Örtüşen 20 günlük etiketlerin bağımlılığı blok bootstrap ile hesaba katılınca
+  üçü de kayboluyor.
+
+## Nasıl güvenilir kılındı
+
+* **Sızıntı yok:** t günü kapanışında yalnızca o an bilinen veri kullanılır (VIX ve kur bir gün
+  gecikmeli). Eğitim ile test arasında 30 gün boşluk var (20 gün etiket ufku + 10 gün embargo).
+  Ayar seçimi yalnız eğitim içinde yapılır. Bunların her biri sentetik veriyle testlerde doğrulanır.
+* **Sonuçtan önce kilit:** Her modelleme adımının protokolü (`src/bist_tda/ayarlar.py`) sonuçlar
+  görülmeden sabitlendi; ardından tek çalıştırma yapıldı ve sonuca bakıp ayar değiştirilmedi.
+  4.–6. adımlarda kilit ayrı bir commit'tir ve git geçmişinde sonucundan önce gelir. 3. adımda
+  protokol ve sonuç aynı commit'e girdi; o adım için kilidin git kanıtı yok.
+
+  | Adım | Protokol commit'i | Sonuç commit'i |
+  |---|---|---|
+  | 3. Klasik modeller | — (sonuçla aynı commit) | `d0eedda` |
+  | 4. Derin öğrenme | `1dc2c0f` | `4ee814f` |
+  | 5. Kalibrasyon, alarm, vakalar | `84af4f6` | `36deed0` |
+  | 6. Açıklanabilirlik | `8fdeb9d` | `af4ebcb` |
+
+* **Yeniden üretilebilirlik:** Ham veri yanıtları SHA-256 özetleriyle saklanır. 6. adımda 54 blok
+  modeli yeniden eğitildi ve 3. adımın tahminleri bit bit aynı çıktı.
+* **Hazır kütüphane yerine açık formül:** giotto-tda ve giotto-deep bu yığınla kurulamadığı için
+  landscape normları, PersLay ve SHAP sıfırdan yazıldı. Hepsi bağımsız uygulamalara (persim, xgboost)
+  ya da tanım gereği sağlanması gereken eşitliklere karşı test edildi.
+
+## Raporlar
+
+| Adım | İçerik | Rapor |
 |---|---|---|
-| 1 | Veri, temizlik, log getiri, hedef değişken | ✅ |
-| 2 | Persistent homology, korelasyon ağı, Takens, topolojik hız, Forman–Ricci, Mapper | ✅ |
-| 3 | Baz model, Elastic Net, XGBoost, DeLong testi | ✅ |
-| 4 | Persistence image + CNN, PersLay, hibrit model | ✅ |
-| 5 | Walk-forward + embargo, kalibrasyon, vaka analizleri | ✅ |
-| 6 | Katsayılar, SHAP, görseller | ✅ |
+| 1 | Veri, temizlik, hedef değişken | [`01_veri_kalitesi.md`](reports/01_veri_kalitesi.md) |
+| 2 | Persistent homology, korelasyon ağı, Takens, topolojik hız, Forman–Ricci, Mapper | [`02_topolojik_ozellikler.md`](reports/02_topolojik_ozellikler.md) |
+| 3 | Baz model, Elastic Net, XGBoost, DeLong ve blok bootstrap | [`03_klasik_modeller.md`](reports/03_klasik_modeller.md) |
+| 4 | Persistence image + CNN, PersLay, LSTM, hibrit | [`04_derin_ogrenme.md`](reports/04_derin_ogrenme.md) |
+| 5 | Kalibrasyon, alarm kuralı, olay ve vaka analizleri, final tablo | [`05_final.md`](reports/05_final.md) |
+| 6 | Katsayılar, SHAP, kayma tanısı | [`06_aciklanabilirlik.md`](reports/06_aciklanabilirlik.md) |
 
 ## Kurulum ve çalıştırma
 
@@ -32,11 +75,11 @@ uv run python scripts/03_klasik_modeller.py           # walk-forward: LR, Elasti
 uv run python scripts/04_derin_ogrenme.py             # walk-forward: PI-CNN, PersLay, LSTM, hibrit (~5 dk)
 uv run python scripts/05_final.py                     # kalibrasyon, alarm kuralı, vakalar, final tablo (~1 dk)
 uv run python scripts/06_aciklanabilirlik.py          # katsayılar, SHAP, kayma tanısı
+uv run python scripts/07_ozet_gorseli.py              # README özet görseli
 uv run pytest                                         # çevrim dışı testler
 ```
 
-Çıktılar: `data/processed/*.parquet`, [`reports/01_veri_kalitesi.md`](reports/01_veri_kalitesi.md) ve
-[`reports/02_topolojik_ozellikler.md`](reports/02_topolojik_ozellikler.md).
+Ara veriler `data/processed/*.parquet` altına, raporlar ve grafikler `reports/` altına yazılır.
 
 ## Veri kaynakları
 
@@ -75,7 +118,8 @@ Her gün için t dahil son 50 işlem gününden dört diyagram ailesi (H0 ve H1)
 getiri bulutu (ham ve pencere içi z-skorlu), 19 sektörün korelasyon uzaklığı ağı ve USD/TRY'nin
 Takens gömmesi. Bunlardan landscape normları, kalıcı entropi, toplam/en uzun ömür ve Betti tepesi;
 ardışık günler arası Wasserstein uzaklığı ("topolojik hız") ve Forman–Ricci eğriliği türetilir
-(59 özellik). Diyagramlar 4. adım için ayrıca saklanır.
+(59 özellik; bunlardan ortalama korelasyon `ag_ort_kor` modellerde klasik özellik sayılır, kalan
+58'i topolojik). Diyagramlar 4. adım için ayrıca saklanır.
 
 * Persistent homology: [ripser](https://github.com/scikit-tda/ripser.py). giotto-tda 0.6.2 numpy<2 ve
   scikit-learn 1.3 istediği için bu yığınla kurulamıyor; özetler açık formüllerle yazıldı ve testlerde
@@ -189,7 +233,6 @@ src/bist_tda/
   final_deney.py, final_raporu.py   5. adımın hesapları ve raporu
   aciklama.py         blok modellerinin yeniden üretimi, doğrusal SHAP, TreeSHAP, kararlılık, kayma
   aciklama_raporu.py  6. adımın raporu
-scripts/01_veri_hazirla.py, 02_topolojik_ozellikler.py, 03_klasik_modeller.py, 04_derin_ogrenme.py, 05_final.py,
-        06_aciklanabilirlik.py
+scripts/01_veri_hazirla.py … 06_aciklanabilirlik.py   adım betikleri; 07_ozet_gorseli.py README görseli
 tests/                sentetik veriyle tanım ve sızıntı testleri
 ```
