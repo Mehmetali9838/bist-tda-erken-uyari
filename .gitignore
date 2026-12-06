@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+.pytest_cache/
+
+# Sanal ortam
+.venv
+
+# Veri repoya konmaz: BIST endeks verisinin fikrî hakları Borsa İstanbul'a aittir;
+# herkes kendi kopyasını scripts/01_veri_hazirla.py ile indirir.
+data/raw/
+data/processed/

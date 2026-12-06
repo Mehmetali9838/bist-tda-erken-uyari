@@ -1,0 +1,129 @@
+"""Proje ayarları: tüm sabitlerin tek doğruluk kaynağı.
+
+Bir eşiği ya da tarihi değiştirmek istediğimizde yalnızca bu dosyaya dokunuruz; diğer modüller
+değerleri buradan okur. Böylece "hangi deney hangi ayarla koştu?" sorusu tek yerden cevaplanır.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+# --- Klasörler -------------------------------------------------------------------------------
+KOK = Path(__file__).resolve().parents[2]
+VERI = KOK / "data"
+HAM = VERI / "raw"            # kaynaktan geldiği gibi saklanan anlık görüntüler (snapshot)
+ISLENMIS = VERI / "processed"  # temizlenmiş, hizalanmış tablolar (parquet)
+RAPOR = KOK / "reports"
+
+# --- Zaman aralığı ---------------------------------------------------------------------------
+# Ham veriyi 2013'ten çekiyoruz: 2015'teki ilk gözlem için bile 50-250 günlük kayan pencerelerin
+# (volatilite, persistent homology) dolu olması gerekir. Modelleme örneklemi 2015'te başlar.
+HAM_BASLANGIC = "2013-01-01"
+ANALIZ_BASLANGIC = "2015-01-01"
+
+BIST_TZ = "Europe/Istanbul"
+# BIST pay piyasası 18:00'de kapanır, kapanış seansıyla son fiyat ~18:10'da kesinleşir.
+# Bu saatten önce çekilen "bugün" satırı seans içi değerdir ve atılır.
+BIST_KAPANIS_KESIN = "18:30"
+
+# --- Hedef değişken --------------------------------------------------------------------------
+UFUK = 20      # işlem günü
+ESIK = -0.10   # basit getiri; "%10'dan FAZLA düşüş" → getiri < -0.10 (eşitlik dahil değil)
+
+# --- BIST endeksleri (kaynak: İş Yatırım grafik verisi) ------------------------------------------
+ANA_ENDEKSLER = {
+    "XU100": "BIST 100",
+    "XU030": "BIST 30",
+}
+# Dört ana grup. Dikkat: ana gruplar alt sektörleri İÇERİR (ör. XUMAL ⊃ XBANK, XHOLD).
+# Aynı nokta bulutuna hem ana grubu hem alt sektörünü koymak korelasyonu yapay şişirir;
+# hangi kümeyi kullanacağımıza 2. adımda (persistent homology) karar vereceğiz.
+ANA_GRUPLAR = {
+    "XUMAL": "Mali",
+    "XUSIN": "Sınai",
+    "XUHIZ": "Hizmetler",
+    "XUTEK": "Teknoloji",
+}
+SEKTORLER = {
+    "XBANK": "Banka",
+    "XHOLD": "Holding ve Yatırım",
+    "XSGRT": "Sigorta",
+    "XFINK": "Finansal Kiralama Faktoring",
+    "XGMYO": "Gayrimenkul Yatırım Ortaklığı",
+    "XGIDA": "Gıda İçecek",
+    "XKMYA": "Kimya Petrol Plastik",
+    "XMANA": "Metal Ana",
+    "XMESY": "Metal Eşya Makina",
+    "XTAST": "Taş Toprak",
+    "XTEKS": "Tekstil Deri",
+    "XKAGT": "Orman Kağıt Basım",
+    "XELKT": "Elektrik",
+    "XILTM": "İletişim",
+    "XINSA": "İnşaat",
+    "XTRZM": "Turizm",
+    "XTCRT": "Ticaret",
+    "XULAS": "Ulaştırma",
+}
+BIST_ENDEKSLERI = {**ANA_ENDEKSLER, **ANA_GRUPLAR, **SEKTORLER}
+HEDEF_ENDEKS = "XU100"
+
+# --- Makro seriler ---------------------------------------------------------------------------
+USDTRY_YAHOO = "USDTRY=X"
+CDS_DOSYASI = HAM / "manual" / "turkiye_cds_5y.csv"   # Investing.com'dan elle indirilir (isteğe bağlı)
+
+# Makro bir gözlemin BIST takviminde en fazla kaç takvim günü "bayat" kullanılabileceği.
+# Hafta sonu + ABD tatili = 4 gün olağan; daha uzun boşluk veri eksikliğidir → NaN.
+MAKRO_AZAMI_BAYATLIK_GUN = 7
+
+# --- Veri kalitesi eşikleri -------------------------------------------------------------------
+# Bir endeksin günlük log getirisi |r| > 0.40 olamaz (BIST'te devre kesiciler var); böyle bir sıçrama
+# ölçek/birim hatasıdır (ör. İş Yatırım verisinde 2010'un ikinci yarısındaki 100 kat hata).
+# Bu durumda veri SESSİZCE DÜZELTİLMEZ; işlem hatayla durur.
+OLCEK_HATASI_ESIGI = 0.40
+# Rapora "olağandışı hareket" olarak yazılan eşik (hata değil, gözle kontrol için).
+BUYUK_HAREKET_ESIGI = 0.15
+
+# --- 2. adım: topolojik özellikler --------------------------------------------------------------
+PENCERE = 50  # işlem günü; Gidea ve Katz (2018) ile aynı
+
+# (a) Çok varlıklı nokta bulutu: proje tanımındaki beş sektör. Birbirini İÇERMEZLER: banka ve
+# holding XUMAL'ın iki ayrı alt sektörü, diğer üçü ayrı ana gruplar. Her gün R^5'te bir nokta.
+NOKTA_BULUTU_ENDEKSLERI = ["XBANK", "XHOLD", "XUSIN", "XUHIZ", "XUTEK"]
+
+# (b) Korelasyon ağı: yaprak sektörler (bir hisse yalnızca birinde) + teknoloji ana grubu.
+# Ağın düğümleri bunlar; 5 düğümlü bir ağda H1 neredeyse hiç oluşmayacağı için daha geniş küme.
+AG_ENDEKSLERI = [*SEKTORLER, "XUTEK"]
+
+# (c) USD/TRY için Takens gömmesi: getiriler beyaz gürültüye yakın, belirgin bir zaman ölçeği
+# yok → gecikme τ=1; döngü (H1) oluşabilmesi için en küçük anlamlı boyut m=3. Önceden sabitlendi,
+# veriye bakılarak ayarlanmadı.
+TAKENS_BOYUT = 3
+TAKENS_GECIKME = 1
+
+# (d) Topolojik hız: ardışık günlerin diyagramları arasındaki p-Wasserstein uzaklığı.
+WASSERSTEIN_P = 2
+
+# --- 3. adım: klasik modeller ve walk-forward protokolü ---------------------------------------------
+# Bu bloktaki her şey sonuçlar görülmeden ÖNCE sabitlendi; sonuçlara bakıp değiştirilmez.
+TEST_BASLANGIC = "2018-01-01"   # ilk eğitim 2015–2017 (7 kriz epizodu); test 2018 → bugün
+YENIDEN_EGITIM = 126            # işlem günü (~6 ay): her test bloğundan önce yeniden eğitim
+EMBARGO = 10                    # arındırmaya (UFUK=20) EK güvenlik payı → eğitim ile test arası 30 gün
+IC_KAT = 3                      # ayar seçimi için eğitim içi ileriye doğru kat sayısı
+EN_C = [0.01, 0.03, 0.1, 0.3]   # Elastic Net ters düzenlileştirme gücü
+EN_L1 = [0.2, 0.5, 0.8]         # L1 payı (0 = Ridge, 1 = Lasso)
+XGB_IZGARA = {"max_depth": [2, 3], "min_child_weight": [5, 20]}
+XGB_SABIT = {"n_estimators": 300, "learning_rate": 0.05, "subsample": 0.8, "colsample_bytree": 0.8}
+SECIM_OLCUTU = "ROC-AUC"        # iç doğrulamada ayar seçimi
+BLOK_UZUNLUGU = 60              # blok bootstrap blok boyu (≈ 3 × ufuk; örtüşen etiketler bağımlı)
+BOOTSTRAP_TEKRAR = 2000
+TOHUM = 20261206
+# Önceden belirlenen karşılaştırmalar (A, B): "A, B'den daha iyi mi?"
+KARSILASTIRMALAR = [("M1", "M0"), ("M1", "M1a"), ("M2", "M1"), ("M1a", "M0")]
+
+# --- Vaka analizleri -----------------------------------------------------------------------------
+VAKALAR = {
+    "2018 kur krizi": ("2018-07-01", "2018-09-30"),
+    "COVID-19": ("2020-01-01", "2020-04-15"),
+    "Aralık 2021 kur şoku": ("2021-11-01", "2022-01-15"),
+    "Eylül 2026 fon krizi": ("2026-08-15", "2026-10-31"),
+}
