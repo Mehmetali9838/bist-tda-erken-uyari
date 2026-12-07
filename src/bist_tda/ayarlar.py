@@ -1,4 +1,4 @@
-"""Proje ayarları: tüm sabitlerin tek doğruluk kaynağı.
+﻿"""Proje ayarları: tüm sabitlerin tek doğruluk kaynağı.
 
 Bir eşiği ya da tarihi değiştirmek istediğimizde yalnızca bu dosyaya dokunuruz; diğer modüller
 değerleri buradan okur. Böylece "hangi deney hangi ayarla koştu?" sorusu tek yerden cevaplanır.
@@ -196,6 +196,62 @@ OZELLIK_AILELERI = {"nb_ham": "Nokta bulutu (ham)", "nb_std": "Nokta bulutu (z-s
 # İlk eğitimde |AUC − 0,5| ≥ KAYMA_ESIK olan özellikler için her test yılında "yön korunma oranı":
 # (AUC_yıl − 0,5) işareti ilk eğitimdekiyle aynı olanların payı. Yön rastgele olsaydı ≈ %50.
 KAYMA_ESIK = 0.05
+
+# --- 7. adım: haber verisi (GDELT) ------------------------------------------------------------------
+HABER_BASLANGIC = "2013-04-01"   # GDELT 1.0'ın 58 sütunlu günlük olay dosyalarının ilk günü
+# Bilgi kümesi kuralı: D günü dosyası, D'den en az HABER_GECIKME_GUN takvim günü sonraki ilk BIST
+# kapanışında kullanılabilir. Dosya ertesi sabah (ABD Doğu ~06:00 = TSİ ~14:00) yayınlanır, yani
+# D+1'in 18:00 kapanışında büyük olasılıkla vardır; ama geçmişte yayın saati garanti olmadığı için
+# bir gün daha güvenlik payı bırakılır.
+HABER_GECIKME_GUN = 2
+#
+# Haber özellikleri (Türkiye satırları; m = NumMentions ağırlığı). t günü için HABER_PENCERE işlem
+# gününde kullanılabilir olan dosyaların TOPLAMLARINDAN oran (oranların ortalaması değil):
+#   hb_pay       Σm_TR / Σm_dünya                         (ilgi; GDELT kapsamı zamanla değiştiği için oran)
+#   hb_ton       Σ m·AvgTone / Σ m                        (haber tonu)
+#   hb_goldstein Σ m·Goldstein / Σ m                      (−10 çatışma … +10 işbirliği)
+#   hb_q2..hb_q4 QuadClass payları: 2 fiilî işbirliği, 3 sözlü çatışma, 4 fiilî çatışma (1 dışarıda: toplam 1)
+#   hb_protesto (CAMEO kök 14), hb_tehdit (13), hb_iliski (16: ilişkileri azaltma, yaptırım/ambargo),
+#   hb_zorlama (17), hb_siddet (18–20) payları
+#   hb_z_*       pay, ton, goldstein, q4 için şok: (x_t − ort) / std, son HABER_Z_PENCERE günün t HARİÇ değerleri
+# Pencerede hiç dosya yoksa (GDELT boşluğu) önceki günün değeri taşınır (yalnız geçmiş bilgi).
+HABER_PENCERE = 5
+HABER_Z_PENCERE = 250
+HABER_KOK_KODLARI = {"hb_protesto": ("14",), "hb_tehdit": ("13",), "hb_iliski": ("16",),
+                     "hb_zorlama": ("17",), "hb_siddet": ("18", "19", "20")}
+#
+# İki hedef, 3. adımla AYNI walk-forward blokları ve 30 günlük boşluk:
+# * Kriz: y (20 gün içinde XU100 < −%10).
+# * Oynaklık: v_t = log √( (1/20) Σ_{k=1..20} r²_{t+k} ), r = XU100 günlük log getirisi.
+#   Günlük veride tek günlük r² çok gürültülü olduğu için HAR girdileri 5/20/60 günlük geçmiş
+#   gerçekleşen oynaklığın aynı log biçimidir (Corsi 2009'un gün/hafta/ay yapısının günlük-veri uyarlaması).
+OYNAKLIK_HAR = (5, 20, 60)
+OYNAKLIK_EPS = 1e-12
+#
+# Modeller (hepsi aynı test günlerinde):
+#   Kriz:     M1a (3. adım, Elastic Net, klasik)  ·  KH  Elastic Net, klasik + haber (aynı ızgara)
+#             D3a (4. adım, LSTM, klasik dizi)    ·  KS  LSTM, klasik + haber dizisi
+#             KTa Transformer, klasik dizi        ·  KT  Transformer, klasik + haber dizisi
+#   Oynaklık: O0  HAR (OLS)
+#             OHa Ridge, HAR + klasik             ·  OH  Ridge, HAR + klasik + haber (alfa iç katlarla)
+#             OSa LSTM, HAR + klasik dizisi       ·  OS  LSTM, HAR + klasik + haber dizisi
+#             OTa Transformer, HAR + klasik       ·  OT  Transformer, HAR + klasik + haber
+# Derin modeller 4. adımın eğitim kurallarıyla (AdamW, erken durdurma, tüm eğitimle yeniden eğitim,
+# 3 tohum); kriz için ağırlıklı ikili çapraz entropi, oynaklık için standartlaştırılmış hedefte MSE.
+HABER_RIDGE_ALFA = [0.1, 1.0, 10.0, 100.0, 1000.0]
+# Transformer: girdiler d=16'ya doğrusal izdüşüm + öğrenilen konum gömmesi, 2 kodlayıcı katmanı
+# (2 dikkat başı, ileri besleme 32, dropout DROPOUT), dikkat havuzlaması (öğrenilen sorgu) ve son günün (t) temsili birleştirilir → doğrusal çıkış.
+# Havuzlama ağırlıkları "hangi gecikmedeki güne bakıldı" tanısı olarak raporlanır.
+TRANSFORMER_D = 16
+TRANSFORMER_KATMAN = 2
+TRANSFORMER_BAS = 2
+TRANSFORMER_FF = 32
+#
+# Önceden belirlenen karşılaştırmalar (A, B): "A, B'den iyi mi?"
+# Kriz: ΔROC-AUC = AUC_A − AUC_B. Oynaklık: ΔMSE = MSE_B − MSE_A (pozitif = A daha iyi).
+# Dairesel blok bootstrap (BLOK_UZUNLUGU, BOOTSTRAP_TEKRAR), her hedef içinde 4 karşılaştırmaya Holm.
+HABER_KRIZ_KARSILASTIRMA = [("KH", "M1a"), ("KS", "D3a"), ("KT", "KTa"), ("KT", "M1a")]
+HABER_OYNAKLIK_KARSILASTIRMA = [("OH", "OHa"), ("OS", "OSa"), ("OT", "OTa"), ("OT", "O0")]
 
 # --- Vaka analizleri -----------------------------------------------------------------------------
 VAKALAR = {
