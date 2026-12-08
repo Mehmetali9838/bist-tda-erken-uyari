@@ -253,6 +253,46 @@ TRANSFORMER_FF = 32
 HABER_KRIZ_KARSILASTIRMA = [("KH", "M1a"), ("KS", "D3a"), ("KT", "KTa"), ("KT", "M1a")]
 HABER_OYNAKLIK_KARSILASTIRMA = [("OH", "OHa"), ("OS", "OSa"), ("OT", "OTa"), ("OT", "O0")]
 
+# --- 8. adım: konformal VaR (A) ve topolojik Markov rejimi (C) ----------------------------------------
+# Ortak: günlük log getiri (yüzde), test 2018-01-02 → son, YENIDEN_EGITIM günde bir yeniden tahmin;
+# parametreler blok başından BOSLUK gün önce biten genişleyen pencereden, test bloğunda sabit;
+# filtreler (σ_t, rejim olasılığı) her gün yalnız t'ye kadarki veriyle ilerler.
+#
+# A. Bir gün sonrası VaR, seviyeler RISK_ALFALAR (sol kuyruk: P(r_{t+1} < VaR_t) = α hedefi).
+#   V0 Tarihsel simülasyon: son RISK_HS_PENCERE getirinin α-yüzdeliği.
+#   V1 GJR-GARCH(1,1), Student-t: σ²_t = ω + (α₁ + γ·1{ε<0})ε²_{t−1} + βσ²_{t−1};
+#      VaR = μ + σ_t·t_ν⁻¹(α)·√((ν−2)/ν).
+#   V2 Filtrelenmiş tarihsel simülasyon (FHS): VaR = μ + σ_t·Q̂_α(ẑ), ẑ eğitimdeki standart artıklar.
+#   V3 Uyarlanabilir konformal (ACI, Gibbs & Candès 2021) FHS: seviye her gün güncellenir
+#        α_{t+1} = α_t + γ(α − e_t),   e_t = 1{r_t < VaR_t},   VaR_t = μ + σ_t·Q̂_{clip(α_t,0,1)}(ẑ);
+#      α_t testin ilk günü α'dan başlar, bloklar arasında sürer. Garanti: |ortalama(e) − α| ≤ (1+γ)/(γT).
+# Ölçütler: isabet oranı, Kupiec (LR_uc), Christoffersen (LR_cc), pinball kaybı ρ_α(r − q) = (α − 1{r<q})(r − q).
+# Ana varlık XU100; ikincil (tanı): RISK_VARLIKLAR'ın tümünde ortalama pinball farkı.
+RISK_ALFALAR = (0.01, 0.05)
+RISK_HS_PENCERE = 250
+ACI_GAMMA = 0.005
+RISK_ANA = "XU100"
+RISK_VARLIKLAR = ["XU100", "XU030", "XUMAL", "XUSIN", "XUHIZ", "XUTEK", "XBANK", "XHOLD", "XSGRT", "XFINK",
+                  "XGMYO", "XGIDA", "XKMYA", "XMANA", "XMESY", "XTAST", "XTEKS", "XKAGT", "XELKT", "XILTM",
+                  "XINSA", "XTRZM", "XTCRT", "XULAS"]
+# Holm ailesi A: ΔPinball = L_B − L_A (pozitif: A daha iyi), XU100, dairesel blok bootstrap.
+RISK_KARSILASTIRMA = [("V3", "V2", 0.01), ("V3", "V1", 0.01), ("V3", "V2", 0.05), ("V3", "V1", 0.05)]
+#
+# C. İki rejimli Markov değişimli model (Hamilton 1989), XU100 getirisi:
+#      r_t | S_t = k ~ N(μ_k, σ²_k),  P(S_t = 0 | S_{t−1} = i, z_{t−1}) = logistik(a_i + b_i·z_{t−1}).
+#   R0 sabit geçiş olasılıkları (b = 0).
+#   R1 klasik ortak değişken: z = log(xu100_ov20) (20 günlük gerçekleşen oynaklık).
+#   R2 topolojik ortak değişken: her blokta topolojik özelliklerden, EĞİTİM günlerinde gelecek 20 günün
+#      log oynaklığıyla |Spearman| korelasyonu en büyük olan (seçim yalnız eğitim etiketleriyle).
+#   z eğitim ortalaması/std ile standartlaştırılır ve bir gün gecikmeli girer (nedensel).
+#   "Gergin" rejim = σ² büyük olan. Kestirim: REJIM_ARAMA rastgele başlangıç, tohum TOHUM.
+# Ölçütler: bir gün sonrası öngörü log skoru LS_t = log Σ_j P(S_t=j | F_{t−1}) φ(r_t; μ_j, σ²_j);
+#   kriz skoru = P(gergin | F_t) (filtrelenmiş), 3. adımın kriz etiketiyle ROC-AUC (3. adımın test günleri).
+#   GARCH-t'nin log skoru başvuru olarak raporlanır (teste girmez).
+# Holm ailesi C: ΔLS (R2 − R0), ΔLS (R2 − R1), ΔAUC (R2 − R1).
+REJIM_ARAMA = 20
+REJIM_KARSILASTIRMA = [("LS", "R2", "R0"), ("LS", "R2", "R1"), ("AUC", "R2", "R1")]
+
 # --- Vaka analizleri -----------------------------------------------------------------------------
 VAKALAR = {
     "2018 kur krizi": ("2018-07-01", "2018-09-30"),

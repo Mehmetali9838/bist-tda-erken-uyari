@@ -104,6 +104,16 @@ def blok_bootstrap_mse_fark(v: np.ndarray, a: np.ndarray, b: np.ndarray, blok: i
             "p": float(min(1.0, 2 * min((f <= 0).mean(), (f >= 0).mean()))), "gecerli": len(f)}
 
 
+def blok_bootstrap_ortalama(d: np.ndarray, blok: int, tekrar: int, tohum: int) -> dict[str, float]:
+    """Günlük fark serisi d_t'nin ortalaması için dairesel blok bootstrap; H0: E[d] = 0 (Diebold–Mariano
+    tarzı, bağımlılık bloklarla korunur)."""
+    d = np.asarray(d, float)
+    rng = np.random.default_rng(tohum)
+    f = np.array([d[dairesel_blok_indeksleri(len(d), blok, rng)].mean() for _ in range(tekrar)])
+    return {"fark": float(d.mean()), "alt": float(np.percentile(f, 2.5)), "ust": float(np.percentile(f, 97.5)),
+            "p": float(min(1.0, 2 * min((f <= 0).mean(), (f >= 0).mean()))), "gecerli": len(f)}
+
+
 def holm(p: dict[str, float]) -> dict[str, float]:
     """Holm–Bonferroni: küçükten büyüğe sıralı p_(i) → max_{j≤i} min(1, (m − j + 1)·p_(j))."""
     sirali = sorted(p, key=p.get)
