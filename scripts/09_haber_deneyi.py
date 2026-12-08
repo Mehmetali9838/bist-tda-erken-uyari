@@ -5,15 +5,20 @@
 
 from __future__ import annotations
 
+import argparse
 import pickle
 
 from bist_tda import ayarlar, haber_deney, haber_ozellik, haber_raporu
 
 
 def main() -> int:
+    p_ = argparse.ArgumentParser()
+    p_.add_argument("--n-jobs", type=int, default=-1,
+                    help="paralel süreç sayısı (bellek sınırı için; sonuçları değiştirmez)")
+    a = p_.parse_args()
     log = lambda m: print(m, flush=True)  # noqa: E731
     haber_ozellik.olustur(log)
-    s = haber_deney.calistir(log)
+    s = haber_deney.calistir(log, n_jobs=a.n_jobs)
     p = ayarlar.ISLENMIS
     s.tahmin.to_parquet(p / "tahminler_haber.parquet")
     with open(p / "haber_sonucu.pkl", "wb") as f:

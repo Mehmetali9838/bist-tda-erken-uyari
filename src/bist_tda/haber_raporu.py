@@ -99,7 +99,9 @@ def _md(df: pd.DataFrame, bicim: str = "{:.3f}") -> str:
     for c in d.columns:
         if pd.api.types.is_float_dtype(d[c]):
             d[c] = d[c].map(lambda x: "—" if pd.isna(x) else bicim.format(x))
-    return d.to_markdown(index=False)
+    satirlar = [[str(c) for c in d.columns], ["---"] * len(d.columns)]
+    satirlar += [[str(x) for x in r] for r in d.itertuples(index=False)]
+    return "\n".join("| " + " | ".join(r) + " |" for r in satirlar)
 
 
 def olcutler(s: HaberSonucu) -> dict:
