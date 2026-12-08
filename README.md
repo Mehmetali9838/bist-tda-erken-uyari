@@ -7,6 +7,11 @@ BIST100'de önümüzdeki 20 işlem günü içinde %10'dan fazla düşüşü önc
 (lojistik regresyon, Elastic Net, XGBoost, persistence image + CNN, PersLay, LSTM, hibrit)
 2018–2026 arasındaki 2.214 test gününde rastlantıdan ayrılamadı. Proje bunu ve nedenini gösteriyor.
 
+Sonraki dört adım aynı kilitli protokolle başka soruları sınadı: haber verisi (7), konformal VaR ve
+rejim modeli (8), klasik grafik formasyonları (9) ve grafik görüntüsünden derin öğrenme (10).
+Kısa cevap: risk ölçümünde konformal yöntem kapsamayı tutturuyor; getiri tahmininde ise hiçbir yöntem
+basit bir kısa vadeli tersine dönüş etkisinin ötesine geçmiyor.
+
 ![Özet](reports/figures/ozet.png)
 
 > Yatırım tavsiyesi değildir.
@@ -23,6 +28,16 @@ BIST100'de önümüzdeki 20 işlem günü içinde %10'dan fazla düşüşü önc
   kararsız; ayar seçimindeki iç doğrulama başarısı testteki başarıyla ters ilişkili (ρ = −0,84).
 * **Daha karmaşık model daha iyi değil.** Derin modeller basit lojistik regresyonu geçemedi; hibrit
   model kendi yalnız-LSTM ablasyonundan anlamlı biçimde kötü.
+* **Haber ve derin dizi modelleri de değiştirmedi (7. adım).** GDELT haber özellikleri ne kriz
+  tahminini ne oynaklık tahminini iyileştirdi; oynaklıkta en iyisi basit HAR modeli.
+* **Konformal VaR kapsamayı tutturuyor, kaybı değil (8. adım).** Uyarlanabilir konformal yöntem 24
+  endeksin hepsinde %1 ve %5 aşım oranını tutturdu, ama %1'de kantil kaybı filtrelenmiş tarihsel
+  simülasyondan anlamlı biçimde kötü. Topolojik gösterge Markov rejim modeline katkı vermedi.
+* **Grafik formasyonları ve CNN: sinyal küçük ve bilinen (9.–10. adım).** 77 payda on klasik formasyonun
+  30 hipotezinden yalnız ikisi (ters omuz-baş-omuz ve üçgen dip, 1 gün, ~10 baz puan) Holm sonrası
+  anlamlı. Grafik görüntüsü CNN'i payları rastlantıdan biraz iyi sıralıyor (IC +0,019) ama basit 7
+  özellikli lojistik modeli geçemiyor; öğrendiği desen kısa vadeli tersine dönüş. Formasyon göstergeleri
+  eklemek tahmini kötüleştiriyor.
 * **Naif istatistik yanıltırdı.** Klasik modellerde DeLong testi üç AUC farkını p < 0,01 ile
   "anlamlı" buluyor. Örtüşen 20 günlük etiketlerin bağımlılığı blok bootstrap ile hesaba katılınca
   üçü de kayboluyor.
@@ -34,7 +49,7 @@ BIST100'de önümüzdeki 20 işlem günü içinde %10'dan fazla düşüşü önc
   Ayar seçimi yalnız eğitim içinde yapılır. Bunların her biri sentetik veriyle testlerde doğrulanır.
 * **Sonuçtan önce kilit:** Her modelleme adımının protokolü (`src/bist_tda/ayarlar.py`) sonuçlar
   görülmeden sabitlendi; ardından tek çalıştırma yapıldı ve sonuca bakıp ayar değiştirilmedi.
-  4.–6. adımlarda kilit ayrı bir commit'tir ve git geçmişinde sonucundan önce gelir. 3. adımda
+  4.–10. adımlarda kilit ayrı bir commit'tir ve git geçmişinde sonucundan önce gelir. 3. adımda
   protokol ve sonuç aynı commit'e girdi; o adım için kilidin git kanıtı yok.
 
   | Adım | Protokol commit'i | Sonuç commit'i |
@@ -43,6 +58,11 @@ BIST100'de önümüzdeki 20 işlem günü içinde %10'dan fazla düşüşü önc
   | 4. Derin öğrenme | `c38c754` | `d236ef4` |
   | 5. Kalibrasyon, alarm, vakalar | `385c75d` | `172999e` |
   | 6. Açıklanabilirlik | `f4404f7` | `0900e4f` |
+  | 7. Haber + LSTM/Transformer | `f7cf0f1` | `96c283a` |
+  | 8. Konformal VaR, Markov rejimi | `3b9bc8b` | `44e994d` |
+  | 9. Grafik formasyonları | `517c8c5` | `59a6a40` |
+  | 9b. Hassas fiyatla duyarlılık (sonradan, açıkça işaretli) | — | `03549e6` |
+  | 10. Grafik görüntüsü CNN'i | `e0ae007` | `c843e9b` |
 
 * **Yeniden üretilebilirlik:** Ham veri yanıtları SHA-256 özetleriyle saklanır. 6. adımda 54 blok
   modeli yeniden eğitildi ve 3. adımın tahminleri bit bit aynı çıktı.
@@ -60,6 +80,10 @@ BIST100'de önümüzdeki 20 işlem günü içinde %10'dan fazla düşüşü önc
 | 4 | Persistence image + CNN, PersLay, LSTM, hibrit | [`04_derin_ogrenme.md`](reports/04_derin_ogrenme.md) |
 | 5 | Kalibrasyon, alarm kuralı, olay ve vaka analizleri, final tablo | [`05_final.md`](reports/05_final.md) |
 | 6 | Katsayılar, SHAP, kayma tanısı | [`06_aciklanabilirlik.md`](reports/06_aciklanabilirlik.md) |
+| 7 | GDELT haber özellikleri, LSTM/Transformer, kriz ve oynaklık | [`07_haber.md`](reports/07_haber.md) |
+| 8 | Konformal VaR (24 endeks), topolojik Markov rejimi | [`08_risk_rejim.md`](reports/08_risk_rejim.md) |
+| 9 | Lo–Mamaysky–Wang formasyonları, 77 pay | [`09_formasyon.md`](reports/09_formasyon.md), [`09b_formasyon_hassas.md`](reports/09b_formasyon_hassas.md) |
+| 10 | Grafik görüntüsü CNN'i, lojistik karşılaştırma | [`10_cnn.md`](reports/10_cnn.md) |
 
 ## Kurulum ve çalıştırma
 
@@ -76,6 +100,13 @@ uv run python scripts/04_derin_ogrenme.py             # walk-forward: PI-CNN, Pe
 uv run python scripts/05_final.py                     # kalibrasyon, alarm kuralı, vakalar, final tablo (~1 dk)
 uv run python scripts/06_aciklanabilirlik.py          # katsayılar, SHAP, kayma tanısı
 uv run python scripts/07_ozet_gorseli.py              # README özet görseli
+uv run python scripts/08_haber_indir.py               # 7. adım: GDELT Türkiye satırları (uzun sürer, kaldığı yerden devam eder)
+uv run python scripts/09_haber_deneyi.py              # 7. adım: haber deneyi (~20 dk)
+uv run python scripts/10_risk_rejim.py                # 8. adım: konformal VaR ve Markov rejimi
+uv run python scripts/11_hisse_indir.py               # 9.–10. adım: 77 payın günlük verisi
+uv run python scripts/12_formasyon.py                 # 9. adım: formasyon testi
+uv run python scripts/14_formasyon_duyarlilik.py      # 9b: hassas toplam getiri fiyatıyla tekrar
+uv run python scripts/13_cnn.py                       # 10. adım: CNN (CPU'da ~2 saat)
 uv run pytest                                         # çevrim dışı testler
 ```
 
@@ -88,6 +119,8 @@ Ara veriler `data/processed/*.parquet` altına, raporlar ve grafikler `reports/`
 | 24 BIST endeksi (XU100, XU030, 4 ana grup, 18 sektör) | İş Yatırım grafik verisi uç noktası | Yahoo'da tam geçmişi olan BIST endeksi yalnızca 4 tane. Resmî olmayan uç nokta; Yahoo ile ortak 3.461 günde göreli fark medyanı 5·10⁻⁷. |
 | USD/TRY | Yahoo Finance grafik API'si (`USDTRY=X`) | Doğrudan `requests` ile; ham JSON saklanır. |
 | VIX | Cboe resmî günlük geçmiş dosyası | |
+| 77 BIST payı (9.–10. adım) | İş Yatırım `HisseTekil` uç noktası | Resmî olmayan uç nokta. Düzeltilmiş kapanış 4 ondalığa yuvarlandığı için 10. adımda OHLC ve toplam getiri endeksi ham alanlardan yeniden kuruldu. Evren bugün işlem gören paylar (hayatta kalma yanlılığı). |
+| Haber (7. adım) | GDELT 1.0 günlük olay dosyaları | Türkiye ile ilgili satırlar; günlük haber hacmi, ton, Goldstein ölçeği gibi özellikler. |
 | Türkiye 5Y CDS | Investing.com'dan elle indirilen CSV (isteğe bağlı) | Ücretsiz API yok. `data/raw/manual/turkiye_cds_5y.csv` konursa otomatik eklenir. |
 
 Ham yanıtlar `data/raw/` altında değiştirilmeden saklanır; `data/raw/manifest.json` her dosyanın
@@ -205,6 +238,55 @@ kaydedilenlerle bit bit aynı (fark 0). SHAP için ek paket kullanılmadı: loji
 
 Ayrıntılar: [`reports/06_aciklanabilirlik.md`](reports/06_aciklanabilirlik.md).
 
+## Haber verisi (7. adım)
+
+GDELT olay kayıtlarından Türkiye'nin haber payı, ton, Goldstein ölçeği, çatışma ve protesto payları
+(5 günlük pencere, iki gün yayın gecikmesi payıyla); 3. ve 4. adımın kriz
+modellerine (Elastic Net, LSTM) ve yeni bir Transformer'a eklendi, ayrıca 20 günlük oynaklık tahmini
+için HAR, Ridge, LSTM ve Transformer karşılaştırıldı.
+
+**Sonuç:** Haber hiçbir karşılaştırmada anlamlı katkı vermedi (Holm p ≥ 0,27). Oynaklıkta en iyi model
+basit HAR; derin dizi modelleri ondan %10–24 daha büyük hata yaptı. Ayrıntılar:
+[`reports/07_haber.md`](reports/07_haber.md).
+
+## Konformal VaR ve topolojik rejim (8. adım)
+
+* **VaR:** tarihsel simülasyon, GJR-GARCH-t, filtrelenmiş tarihsel simülasyon (FHS) ve uyarlanabilir
+  konformal çıkarımla (ACI) düzeltilmiş FHS; Kupiec ve Christoffersen testleri, pinball kaybı.
+* **Rejim:** iki durumlu Markov modeli; geçiş olasılıkları sabit, oynaklığa ya da topolojik bir göstergeye bağlı.
+
+**Sonuç:** ACI, XU100'de ve 24 endeksin hepsinde aşım oranını tutturan tek yöntem; ama %1'de kantil
+kaybı FHS'den anlamlı biçimde kötü (Holm p = 0,016): kapsamayı tutturmanın bedeli
+daha kötü kantil tahmini. Topolojik geçişli rejim modeli log skorda ve kriz ayrımında katkı vermedi. Ayrıntılar:
+[`reports/08_risk_rejim.md`](reports/08_risk_rejim.md).
+
+## Klasik grafik formasyonları (9. adım)
+
+Lo, Mamaysky ve Wang'ın (2000) on formasyonu (omuz-baş-omuz, genişleyen/üçgen/dikdörtgen tepe ve dip,
+ikili tepe ve dip). Bunlar herkese açık, matematiksel olarak tanımlı formasyonlardır; bankaların kendi
+iç katalogları yayımlanmadığı için akademik tanımlar kullanıldı. 38 günlük pencerede çekirdek
+düzeltme, uç noktalar, kurallar; yalnız o güne kadarki veri. Sonuç ölçüsü oynaklığa göre ölçeklenmiş,
+piyasa ortalamasından arındırılmış 1/5/20 günlük getiri; tarih düzeyinde blok bootstrap, 30 hipotezde Holm.
+
+**Sonuç:** 46.828 sinyalde 2/30 hipotez anlamlı: ters omuz-baş-omuz (+9,5 baz puan) ve üçgen dip
+(+12,3 baz puan), ikisi de 1 gün ve teknik analizin beklediği yönde. Etkiler işlem maliyetini
+karşılamayacak kadar küçük ve kısa vadeli tersine dönüşle karışıyor olabilir. Hassas toplam getiri
+fiyatıyla tekrar (9b, sonuçtan sonra yapılan duyarlılık analizi) aynı sonucu verdi. Ayrıntılar:
+[`reports/09_formasyon.md`](reports/09_formasyon.md).
+
+## Grafik görüntüsünden derin öğrenme (10. adım)
+
+Jiang, Kelly ve Xiu (2023) tarzı: son 20 günün 64 × 60 siyah-beyaz grafiği (fiyat çubukları, 20 günlük
+ortalama, hacim), 3 evrişim bloklu CNN, 3 tohumlu topluluk. Hedef: 5 günlük getirinin o günün kesitsel
+medyanını aşması. Eğitim 2005–2012, doğrulama 2013–2014, test Şubat 2015 sonrası (213 bin görüntü).
+Karşılaştırma: 7 fiyat özellikli lojistik model (L1) ve L1 + 10 formasyon göstergesi (L2).
+
+**Sonuç:** CNN'in günlük sıralama korelasyonu (IC) +0,019, sıfırdan anlamlı ve iki alt dönemde de
+pozitif. Ama L1'i geçemiyor (fark −0,009, p = 0,14). Ortalama görüntüler CNN'in kısa vadeli tersine
+dönüşü öğrendiğini gösteriyor: son günlerde düşen, hacmi azalan paylar göreli olarak toparlanıyor.
+Formasyon göstergeleri IC'yi küçük ama anlamlı biçimde düşürüyor. AUC ≈ 0,51; ekonomik büyüklük yok.
+Ayrıntılar: [`reports/10_cnn.md`](reports/10_cnn.md).
+
 ## Klasör yapısı
 
 ```
@@ -233,6 +315,10 @@ src/bist_tda/
   final_deney.py, final_raporu.py   5. adımın hesapları ve raporu
   aciklama.py         blok modellerinin yeniden üretimi, doğrusal SHAP, TreeSHAP, kararlılık, kayma
   aciklama_raporu.py  6. adımın raporu
-scripts/01_veri_hazirla.py … 06_aciklanabilirlik.py   adım betikleri; 07_ozet_gorseli.py README görseli
+  haber_depo.py, haber_ozellik.py, derin_haber.py, haber_deney.py, haber_raporu.py   7. adım
+  risk.py, rejim.py, risk_raporu.py   8. adım: VaR yöntemleri, kapsama testleri, Markov rejim modeli
+  formasyon.py, formasyon_deney.py    9. adım: çekirdek düzeltme, formasyon kuralları, bootstrap
+  goruntu.py, cnn_deney.py            10. adım: grafik görüntüleri, CNN, lojistik karşılaştırma, IC
+scripts/01_veri_hazirla.py … 14_formasyon_duyarlilik.py   adım betikleri; 07_ozet_gorseli.py README görseli
 tests/                sentetik veriyle tanım ve sızıntı testleri
 ```

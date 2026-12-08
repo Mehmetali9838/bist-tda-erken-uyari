@@ -1,4 +1,4 @@
-﻿"""7. adım: haber hizalaması (sızıntı yok), oynaklık hedefi, dizi modelleri, ΔMSE bootstrap, uçtan uca duman."""
+"""7. adım: haber hizalaması (sızıntı yok), oynaklık hedefi, dizi modelleri, ΔMSE bootstrap, uçtan uca duman."""
 
 import numpy as np
 import pandas as pd

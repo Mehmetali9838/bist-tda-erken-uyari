@@ -1,4 +1,4 @@
-﻿"""Proje ayarları: tüm sabitlerin tek doğruluk kaynağı.
+"""Proje ayarları: tüm sabitlerin tek doğruluk kaynağı.
 
 Bir eşiği ya da tarihi değiştirmek istediğimizde yalnızca bu dosyaya dokunuruz; diğer modüller
 değerleri buradan okur. Böylece "hangi deney hangi ayarla koştu?" sorusu tek yerden cevaplanır.

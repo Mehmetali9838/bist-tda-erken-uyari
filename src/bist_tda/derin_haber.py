@@ -1,4 +1,4 @@
-﻿r"""7. adım: dizi modelleri (LSTM, Transformer) ve sınıflandırma/regresyon için ortak eğitim döngüsü.
+r"""7. adım: dizi modelleri (LSTM, Transformer) ve sınıflandırma/regresyon için ortak eğitim döngüsü.
 
 Transformer (Vaswani vd. 2017), küçük veri için küçültülmüş:
     h⁰_ℓ = W x_ℓ + p_ℓ                              (ℓ = 1..L gün; W: F→d izdüşüm, p: öğrenilen konum gömmesi)
