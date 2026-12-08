@@ -371,3 +371,47 @@ FORMASYON_UFUKLAR = [1, 5, 20]
 FORMASYON_SIGMA_PENCERE = 250
 FORMASYON_EN_AZ = 30
 FORMASYON_ALT_DONEM = "2016-01-01"
+
+# --- 10. adım: grafik görüntüsünden derin öğrenme (Jiang, Kelly ve Xiu 2023 tarzı CNN) ------------------
+# Veri: FORMASYON_HISSELER, ham İş Yatırım alanlarından hassas OHLC ve toplam getiri endeksi
+# (kaynaklar.isyatirim_hisse.coz_ohlc; kaynağın yuvarlanmış düzeltilmiş kapanışı kullanılmaz).
+# Görüntü (pay i, gün T; yalnız T'ye kadarki CNN_GUN işlem günü): 64 × 60 siyah-beyaz.
+#   Gün d (0 = en eski) sütunları 3d..3d+2. Fiyat alanı satır 0..50, boş satır 51, hacim satır 52..63.
+#   Ölçek: pencere içinde lo = min(düşük, MA), hi = max(yüksek, MA); y(p) = round(50·(hi − p)/(hi − lo)).
+#   3d: sol çentik = ağırlıklı ortalama fiyat (kaynakta açılış yok; JKX'te açılış),
+#   3d+1: yüksek–düşük dikey çubuk, 3d+2: sağ çentik = kapanış.
+#   MA: kapanışın CNN_MA günlük ortalaması; orta sütunlardaki noktalar doğrusal ara değerle birleştirilir.
+#   Hacim (TL): orta sütunda alttan round(12·v_d / max v) satırlık çubuk.
+#   Fiyatlar bölünmeye göre düzeltilmiş ham fiyatlar (pencere içinde ölçek tutarlı).
+# Etiket: R = log(TR_{T+5} / TR_T) (payın kendi 5 işlem günü), y = 1{R > o günün kesitsel medyanı}.
+# Bölmeler: eğitim 2005-01-03…2012-12-31, doğrulama (yalnız erken durdurma) 2013-01-01…2014-12-31,
+#   test CNN_TEST_BAS…son (tek eğitim, yeniden eğitim yok; aradaki boşluk etiket örtüşmesini keser).
+# Model (JKX 20 günlük mimarisinin dar sürümü; CPU süresi için kanallar 16/32/64):
+#   3 × [Conv 5×3 (dolgu 2,1) → BatchNorm → LeakyReLU(0,01) → MaxPool 2×1] → Dropout 0,5 → doğrusal → logit.
+#   Xavier başlangıç, Adam (öğrenme oranı CNN_OGRENME; JKX 1e-5 kullanır, burada ~100 kat az örnek var),
+#   yığın 128, ikili çapraz entropi, en çok CNN_TUR tur, doğrulama kaybı CNN_SABIR tur iyileşmezse dur, en
+#   iyi tur tutulur. CNN_TOHUM_SAYISI tohum (TOHUM + i), olasılıkların ortalaması (topluluk).
+# Karşılaştırma modelleri (aynı eğitim günleri, standartlaştırılmış, lojistik regresyon C = 1):
+#   L1 fiyat özellikleri: r1, r5, r20 (TR log getiri), σ20, log(ort. hacim 5 / ort. hacim 20),
+#      (C − MA20)/MA20, 20 gün aralığındaki yer (C − min)/(max − min).
+#   L2 = L1 + 10 formasyon göstergesi (9. adım tespiti, hassas TR kapanışla; T'de sinyal = 1).
+# Test ölçütü: günlük kesitsel bilgi katsayısı IC_t = Spearman(skor, R) (en az CNN_EN_AZ_PAY pay).
+# Holm ailesi (3): H1 E[IC_CNN] = 0; H2 E[IC_CNN − IC_L1] = 0; H3 E[IC_L2 − IC_L1] = 0.
+#   Günlük seriler üzerinde dairesel blok bootstrap (BLOK_UZUNLUGU, BOOTSTRAP_TEKRAR, TOHUM), iki yönlü.
+# Tanılar: AUC ve isabet, en üst − en alt ondalık dilimin ortalama 5 günlük getirisi (baz puan, maliyetsiz,
+#   günlük kurulan örtüşen sepetler), alt dönemler 2015–2020 / 2021–son, en üst ve en alt dilimin ortalama
+#   görüntüsü, eğitim eğrileri.
+CNN_GUN = 20
+CNN_MA = 20
+CNN_UFUK = 5
+CNN_EGITIM = ("2005-01-03", "2012-12-31")
+CNN_DOGRULAMA = ("2013-01-01", "2014-12-31")
+CNN_TEST_BAS = "2015-02-01"
+CNN_KANALLAR = (16, 32, 64)
+CNN_OGRENME = 1e-4
+CNN_YIGIN = 128
+CNN_TUR = 10
+CNN_SABIR = 2
+CNN_TOHUM_SAYISI = 3
+CNN_EN_AZ_PAY = 20
+CNN_ALT_DONEM = "2021-01-01"
