@@ -300,3 +300,74 @@ VAKALAR = {
     "Aralık 2021 kur şoku": ("2021-11-01", "2022-01-15"),
     "Eylül 2026 fon krizi": ("2026-08-15", "2026-10-31"),
 }
+
+# --- 9. adım: klasik grafik formasyonları (Lo, Mamaysky ve Wang 2000) -----------------------------------
+# Evren: panel kataloğundaki 79 BIST payı (bugün işlem görenler → hayatta kalma yanlılığı; rapor eder).
+FORMASYON_HISSELER = [
+    "AEFES", "AGHOL", "AKBNK", "AKSA", "AKSEN", "ALARK", "ALBRK", "ALFAS", "ANSGR", "ARCLK", "ASELS", "ASTOR",
+    "BERA", "BIMAS", "BRSAN", "BRYAT", "BTCIM", "CCOLA", "CIMSA", "CWENE", "DOAS", "DOHOL", "ECILC", "EGEEN",
+    "EKGYO", "ENJSA", "ENKAI", "EREGL", "EUPWR", "FROTO", "GARAN", "GESAN", "GLYHO", "GUBRF", "HALKB", "HEKTS",
+    "ISCTR", "ISDMR", "ISGYO", "ISMEN", "KARSN", "KCHOL", "KONTR", "KORDS", "KOZAA", "KOZAL", "KRDMD", "LOGO",
+    "MAVI", "MGROS", "MPARK", "ODAS", "OTKAR", "OYAKC", "PETKM", "PGSUS", "SAHOL", "SASA", "SELEC", "SISE",
+    "SKBNK", "SOKM", "TAVHL", "TCELL", "THYAO", "TKFEN", "TKNSA", "TOASO", "TSKB", "TTKOM", "TTRAK", "TUPRS",
+    "TURSG", "ULKER", "VAKBN", "VESBE", "VESTL", "YKBNK", "ZOREN"]
+# KOZAA ve KOZAL listeden çıkarıldı: İş Yatırım 08.12.2026'da boş yanıt verdi (kodlar artık işlem görmüyor).
+FORMASYON_HISSELER = [k for k in FORMASYON_HISSELER if k not in ("KOZAA", "KOZAL")]
+FORMASYON_HAM_BASLANGIC = "2003-01-01"   # σ için 250 günlük ön pencere; sinyaller 2005'ten
+FORMASYON_BASLANGIC = "2005-01-03"       # 1 Ocak 2005 YTL geçişinden sonra ilk işlem günü
+#
+# Tespit (her pay, her gün T için yalnız T'ye kadarki veriyle; nedensel):
+#   Pencere: son FORMASYON_PENCERE = l + d = 35 + 3 işlem günü kapanışı P_0..P_37 (düzeltilmiş).
+#   Çekirdek regresyon (Nadaraya–Watson, Gauss çekirdeği, zaman ekseninde):
+#     m̂_h(i) = Σ_j K((i−j)/h) P_j / Σ_j K((i−j)/h),   K(u) = exp(−u²/2).
+#   Bant: h_CV = argmin_h (1/n) Σ_i (P_i − m̂_{h,−i}(i))²  (birini dışarıda bırak, FORMASYON_BANT_IZGARA),
+#     kullanılan h = FORMASYON_BANT_CARPAN · h_CV (LMW: 0,3; CV bandı göz kararıyla aşırı düzgün).
+#   Uç noktalar: 1 ≤ i ≤ n−2 için m̂ tepe (m̂_i > m̂_{i−1}, m̂_i ≥ m̂_{i+1}) ya da dip (simetrik). Değer ve
+#     zaman: pencere içinde [i−1, i+1] aralığındaki GERÇEK kapanışın en büyüğü/en küçüğü. Art arda aynı
+#     türden iki uç gelirse daha uç olan tutulur (dönüşümlü dizi).
+#   Formasyonlar son beş uç E1..E5 (E5 en yeni) ile; E5'in pencere sırası ≥ n − FORMASYON_GECIKME
+#   (formasyon son d günde tamamlanmış olmalı). Tolerans: "x'ler ortalamalarının %τ'si içinde" =
+#   max |x − x̄| ≤ τ·x̄.
+#     HS   E1 tepe, E3 > E1, E3 > E5, {E1,E5} %1,5 içinde, {E2,E4} %1,5 içinde      (omuz-baş-omuz)
+#     IHS  E1 dip,  E3 < E1, E3 < E5, aynı toleranslar                               (ters omuz-baş-omuz)
+#     BTOP E1 tepe, E1 < E3 < E5, E2 > E4                                            (genişleyen tepe)
+#     BBOT E1 dip,  E1 > E3 > E5, E2 < E4                                            (genişleyen dip)
+#     TTOP E1 tepe, E1 > E3 > E5, E2 < E4                                            (üçgen tepe)
+#     TBOT E1 dip,  E1 < E3 < E5, E2 > E4                                            (üçgen dip)
+#     RTOP E1 tepe, {E1,E3,E5} %0,75 içinde, {E2,E4} %0,75 içinde, min tepe > max dip (dikdörtgen tepe)
+#     RBOT E1 dip,  {E1,E3,E5} %0,75 içinde, {E2,E4} %0,75 içinde, min tepe > max dip (dikdörtgen dip)
+#     DTOP E1 = penceredeki ilk tepe, E_a = sonraki tepelerin en yükseği, {E1,E_a} %1,5 içinde,
+#          t_a − t_1 > 22 işlem günü                                                  (ikili tepe)
+#     DBOT simetrik (dipler)                                                           (ikili dip)
+#     (DTOP/DBOT için de pencerenin son ucu son d günde olmalı.)
+#   Tekrar sayma yok: aynı pay ve formasyon için kullanılan uçların tarihleri aynıysa yalnız ilk görülen
+#   T sinyaldir.
+FORMASYON_PENCERE = 38
+FORMASYON_GECIKME = 3
+FORMASYON_BANT_IZGARA = [round(0.5 * 1.1 ** k, 4) for k in range(40)]   # 0,5 … ~20,6 gün
+FORMASYON_BANT_CARPAN = 0.3
+FORMASYON_TOL = 0.015
+FORMASYON_TOL_DIKDORTGEN = 0.0075
+FORMASYON_IKILI_ARALIK = 22
+FORMASYONLAR = ["HS", "IHS", "BTOP", "BBOT", "TTOP", "TBOT", "RTOP", "RBOT", "DTOP", "DBOT"]
+# Teknik analizin iddia ettiği yön (yalnız tanı; ana test iki yönlü): −1 düşüş, +1 yükseliş.
+FORMASYON_YON = {"HS": -1, "IHS": 1, "BTOP": -1, "BBOT": 1, "TTOP": -1, "TBOT": 1, "RTOP": -1, "RBOT": 1,
+                 "DTOP": -1, "DBOT": 1}
+#
+# Sonuç (her sinyal: pay i, gün T, ufuk h ∈ FORMASYON_UFUKLAR):
+#   R = log(P_{T+h} / P_T);  σ_T = son 250 günlük log getirinin std'si (T dahil, en az 250 gözlem);
+#   z = R / (σ_T √h);  piyasadan arındırılmış fazla getiri e = z − z̄_T, z̄_T = o gün geçerli z'si olan
+#   tüm payların eşit ağırlıklı ortalaması.
+# Ana test (formasyon × ufuk = 30 hipotez, tek Holm ailesi): H0: E[e | sinyal] = 0.
+#   İstatistik ē = Σ_t S_t / Σ_t N_t (S_t: t günündeki sinyallerin e toplamı, N_t: sayısı).
+#   Çıkarım: işlem günleri üzerinde dairesel blok bootstrap (BLOK_UZUNLUGU gün, BOOTSTRAP_TEKRAR, TOHUM);
+#   aynı günlerin sinyalleri birlikte örneklenir (kesitsel ve örtüşen ufuk bağımlılığı korunur).
+#   İki yönlü yüzdelik p = 2·min(P*(ē* ≤ 0), P*(ē* ≥ 0)). Sinyal sayısı < FORMASYON_EN_AZ olan hipotez
+#   aileden çıkar ve "yetersiz" yazılır.
+# Tanılar (aileye girmez): LMW tarzı Kolmogorov–Smirnov (h = 1, sinyal z'leri ile tüm pay-günlerin z'leri;
+#   bağımsızlık varsayar, yalnız karşılaştırma için), ham fazla getiri (baz puan), TA yönüyle işaret uyumu,
+#   2005–2015 / 2016–son alt dönemleri, yıllara göre sinyal sayısı.
+FORMASYON_UFUKLAR = [1, 5, 20]
+FORMASYON_SIGMA_PENCERE = 250
+FORMASYON_EN_AZ = 30
+FORMASYON_ALT_DONEM = "2016-01-01"
