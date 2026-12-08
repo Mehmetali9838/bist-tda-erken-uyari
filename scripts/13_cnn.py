@@ -27,6 +27,10 @@ def _f(x, d=4):
     return "—" if x is None or not np.isfinite(x) else f"{x:+.{d}f}".replace("-", "−")
 
 
+def _b(n: int) -> str:
+    return f"{n:,}".replace(",", ".")
+
+
 def ortalama_goruntu(test: pd.DataFrame, paket: np.ndarray, yol) -> None:
     q = test.groupby("tarih")["CNN"].rank(pct=True, method="first")
     ust, alt = np.flatnonzero(q.to_numpy() > 0.9), np.flatnonzero(q.to_numpy() <= 0.1)   # paket = test satırları
@@ -57,8 +61,8 @@ def rapor(s, meta, egri, katsayi, sure) -> str:
          f"* Görüntü: son 20 işlem günü, 64 × 60 siyah-beyaz (ağırlıklı ortalama fiyat / yüksek–düşük / kapanış, "
          "20 günlük ortalama, hacim). Jiang, Kelly ve Xiu (2023) tarzı.",
          "* Hedef: önümüzdeki 5 günün getirisi o günün kesitsel medyanını aşar mı (piyasa etkisi arındırılmış).",
-         f"* Örnek: eğitim {n.get('egitim', 0):,}, doğrulama {n.get('dogrulama', 0):,}, test "
-         f"{n.get('test', 0):,} görüntü (test {ayarlar.CNN_TEST_BAS} sonrası).".replace(",", "."),
+         f"* Örnek: eğitim {_b(n.get('egitim', 0))}, doğrulama {_b(n.get('dogrulama', 0))}, test "
+         f"{_b(n.get('test', 0))} görüntü (test {ayarlar.CNN_TEST_BAS} sonrası).",
          f"* CNN: 3 evrişim bloğu (16/32/64), {ayarlar.CNN_TOHUM_SAYISI} tohumlu topluluk; en iyi turlar: "
          + ", ".join(str(int(t)) for t in egri.groupby("tohum").apply(
              lambda g: g.loc[g.dogrulama_kaybi.idxmin(), "tur"])) + ".",
